@@ -1,0 +1,1349 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Ventas HYO - Tablas, DXN Perú y Captura de DNI</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Tesseract.js para OCR local en navegador -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            -webkit-tap-highlight-color: transparent;
+        }
+        .dni-scan-line {
+            animation: scanSweep 2.4s ease-in-out infinite;
+        }
+        @keyframes scanSweep {
+            0%, 100% { transform: translateY(0%); opacity: 0.45; }
+            50% { transform: translateY(190px); opacity: 0.95; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- ===================================================================== -->
+    <!-- ENCABEZADO PRINCIPAL                                                  -->
+    <!-- ===================================================================== -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <i data-lucide="layers" class="w-5 h-5"></i>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-sm sm:text-base font-bold text-slate-900 truncate">Ventas HYO · Tablas, DXN y DNI</h1>
+                    <p class="text-[11px] text-slate-500 hidden sm:block truncate">Gestión de tablas/PDF, catálogo DXN Perú y captura OCR de DNI</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+                <!-- Botón principal solicitado: Capturar dato (Cámara) -->
+                <button type="button" onclick="openDniCapturePage()"
+                    class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all active:scale-[0.98]">
+                    <i data-lucide="camera" class="w-4 h-4"></i>
+                    <span>Capturar dato (Cámara)</span>
+                </button>
+
+                <!-- Botón para agregar PDF con tabla editable -->
+                <button type="button" onclick="openAddPdfModal()"
+                    class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                    <i data-lucide="file-plus-2" class="w-4 h-4 text-rose-600"></i>
+                    <span class="hidden sm:inline">Agregar PDF</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- PÁGINA / VISTA PRINCIPAL (TABLAS, CATÁLOGO DXN PERÚ Y REGISTROS DNI)  -->
+    <!-- ===================================================================== -->
+    <main id="main-workspace-page" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-6">
+
+        <!-- Selector de módulos principales -->
+        <div class="bg-white p-2 rounded-2xl border border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" id="subtab-btn-tables" onclick="switchWorkspaceTab('tables')"
+                    class="px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white flex items-center gap-1.5 transition-all">
+                    <i data-lucide="table" class="w-4 h-4"></i>
+                    <span>Tablas y PDF</span>
+                </button>
+                <button type="button" id="subtab-btn-dxn" onclick="switchWorkspaceTab('dxn')"
+                    class="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 flex items-center gap-1.5 transition-all">
+                    <i data-lucide="package-search" class="w-4 h-4 text-purple-600"></i>
+                    <span>Catálogo DXN Perú</span>
+                </button>
+                <button type="button" id="subtab-btn-dni-records" onclick="switchWorkspaceTab('dni-records')"
+                    class="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 flex items-center gap-1.5 transition-all">
+                    <i data-lucide="id-card" class="w-4 h-4 text-amber-600"></i>
+                    <span>Registros DNI (<span id="dni-records-count">0</span>)</span>
+                </button>
+            </div>
+
+            <button type="button" onclick="openDniCapturePage()"
+                class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold flex items-center gap-1.5">
+                <i data-lucide="scan-line" class="w-3.5 h-3.5"></i>
+                <span>Abrir página de captura DNI</span>
+            </button>
+        </div>
+
+        <!-- ----------------------------------------------------------------- -->
+        <!-- MÓDULO 1: TABLAS Y PDF EDITABLE (CON ELIMINACIÓN DE COLUMNAS)     -->
+        <!-- ----------------------------------------------------------------- -->
+        <section id="workspace-tables" class="space-y-4">
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">Tabla Editable y Vista Previa de Documento</h2>
+                        <p class="text-xs text-slate-500">Edita celdas directamente, elimina columnas innecesarias o agrega un PDF</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="addEditableRow()"
+                            class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold flex items-center gap-1">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                            <span>Nueva Fila</span>
+                        </button>
+                        <button type="button" onclick="addEditableColumn()"
+                            class="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold flex items-center gap-1">
+                            <i data-lucide="columns-3" class="w-3.5 h-3.5"></i>
+                            <span>Nueva Columna</span>
+                        </button>
+                        <button type="button" onclick="toggleTablePreviewModal()"
+                            class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5">
+                            <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                            <span>Vista Previa</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Vista previa de PDF cargado si existe -->
+                <div id="attached-pdf-banner" class="hidden bg-rose-50/70 border border-rose-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div class="flex items-center gap-2 text-rose-900 font-semibold">
+                        <i data-lucide="file-text" class="w-4 h-4 text-rose-600"></i>
+                        <span id="attached-pdf-name">documento.pdf</span>
+                        <span id="attached-pdf-note" class="text-[11px] font-normal text-rose-700"></span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="openPdfViewerModal()" class="px-2.5 py-1 rounded-lg bg-white border border-rose-200 text-rose-700 font-semibold hover:bg-rose-100">
+                            Ver PDF
+                        </button>
+                        <button type="button" onclick="clearAttachedPdf()" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700">
+                            Quitar PDF
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tabla editable con botón de eliminar por columna -->
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table id="editable-main-table" class="w-full text-left border-collapse text-xs">
+                        <thead id="editable-table-head" class="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold"></thead>
+                        <tbody id="editable-table-body" class="divide-y divide-slate-100 bg-white"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ----------------------------------------------------------------- -->
+        <!-- MÓDULO 2: CATÁLOGO DXN PERÚ                                       -->
+        <!-- Excluye por defecto columnas moradas:                             -->
+        <!-- "Unidad de medida", "Contenido", "Precio Menudeo"               -->
+        <!-- ----------------------------------------------------------------- -->
+        <section id="workspace-dxn" class="hidden space-y-4">
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 space-y-4">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-base font-bold text-slate-900">Catálogo DXN Perú</h2>
+                            <span class="text-[10px] font-bold bg-purple-100 text-purple-800 px-2 py-0.5 rounded-full">
+                                Columnas moradas excluidas por defecto
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-0.5">
+                            Por defecto se excluyen: <strong class="text-purple-700">Unidad de medida</strong>, <strong class="text-purple-700">Contenido</strong> y <strong class="text-purple-700">Precio Menudeo</strong>.
+                        </p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                        <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-purple-50 border border-purple-200 text-purple-900 font-semibold cursor-pointer">
+                            <input type="checkbox" id="dxn-inc-unidad" onchange="renderDxnCatalog()" class="rounded text-purple-600">
+                            <span>Unidad de medida</span>
+                        </label>
+                        <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-purple-50 border border-purple-200 text-purple-900 font-semibold cursor-pointer">
+                            <input type="checkbox" id="dxn-inc-contenido" onchange="renderDxnCatalog()" class="rounded text-purple-600">
+                            <span>Contenido</span>
+                        </label>
+                        <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-purple-50 border border-purple-200 text-purple-900 font-semibold cursor-pointer">
+                            <input type="checkbox" id="dxn-inc-menudeo" onchange="renderDxnCatalog()" class="rounded text-purple-600">
+                            <span>Precio Menudeo</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-2.5">
+                    <div class="relative flex-1">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="dxn-search-input" oninput="renderDxnCatalog()" placeholder="Buscar código o producto DXN Perú..."
+                            class="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:bg-white focus:border-purple-500">
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead id="dxn-table-head" class="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold"></thead>
+                        <tbody id="dxn-table-body" class="divide-y divide-slate-100 bg-white"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ----------------------------------------------------------------- -->
+        <!-- MÓDULO 3: REGISTROS CAPTURADOS DESDE DNI                          -->
+        <!-- ----------------------------------------------------------------- -->
+        <section id="workspace-dni-records" class="hidden space-y-4">
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">Registros Capturados desde DNI</h2>
+                        <p class="text-xs text-slate-500">Datos extraídos desde la página de captura con DNI Azul o DNI Amarillo</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="openDniCapturePage()"
+                            class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5">
+                            <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                            <span>Nueva Captura DNI</span>
+                        </button>
+                        <button type="button" onclick="exportDniRecordsJSON()"
+                            class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold flex items-center gap-1.5">
+                            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                            <span>Exportar JSON</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="dni-records-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- PÁGINA SEPARADA: CAPTURAR DATO DESDE DNI (CÁMARA + OCR + COLOR DNI)  -->
+    <!-- ===================================================================== -->
+    <section id="dni-capture-page" class="hidden flex-1 bg-slate-50">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+            <!-- Barra superior de la página separada -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+                <div class="flex items-center gap-3">
+                    <button type="button" onclick="closeDniCapturePage()"
+                        class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5 transition-colors">
+                        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                        <span>Volver a la App</span>
+                    </button>
+                    <div>
+                        <h2 class="text-sm sm:text-base font-bold text-slate-900">Capturar dato desde DNI</h2>
+                        <p class="text-[11px] text-slate-500">Paso 1: Elige el color del DNI · Paso 2: Captura con cámara · Paso 3: Verifica y guarda</p>
+                    </div>
+                </div>
+                <span id="selected-dni-type-pill" class="text-xs font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-600">
+                    Sin color seleccionado
+                </span>
+            </div>
+
+            <!-- PASO 1 OBLIGATORIO: SELECCIONAR COLOR DEL DNI (AZUL O AMARILLO) -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 space-y-4 shadow-2xs">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-blue-600">Paso 1 obligatorio</span>
+                        <h3 class="text-sm sm:text-base font-bold text-slate-900">¿Qué color de DNI peruano vas a capturar?</h3>
+                    </div>
+                    <span class="text-[11px] text-slate-500 hidden sm:inline">Selecciona una tarjeta para habilitar la captura</span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Tarjeta DNI AZUL -->
+                    <button type="button" id="card-dni-azul" onclick="selectDniColor('azul')"
+                        class="text-left p-4 rounded-2xl border-2 border-slate-200 hover:border-sky-500 bg-white transition-all space-y-2.5 group">
+                        <div class="flex items-center justify-between">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-100 text-sky-800 text-xs font-extrabold">
+                                <span class="w-2.5 h-2.5 rounded-full bg-sky-600"></span>
+                                DNI AZUL
+                            </span>
+                            <i data-lucide="check-circle-2" id="check-dni-azul" class="w-5 h-5 text-sky-600 hidden"></i>
+                        </div>
+                        <p class="text-xs font-bold text-slate-900">Formato DNI Azul (Referencia de documento azul)</p>
+                        <p class="text-[11px] text-slate-600 leading-relaxed">
+                            Campos detectados: <strong>DNI / CUI</strong>, <strong>Primer Apellido</strong>, <strong>Segundo Apellido</strong>, <strong>Pre Nombres</strong>, <strong>Nacimiento (Fecha y Ubigeo)</strong>, <strong>Sexo</strong>, <strong>Estado Civil</strong>, <strong>Fecha Inscripción</strong>, <strong>Fecha Emisión</strong>, <strong>Fecha Caducidad</strong> y zona <strong>MRZ (`I&lt;PER...`)</strong>.
+                        </p>
+                    </button>
+
+                    <!-- Tarjeta DNI AMARILLO -->
+                    <button type="button" id="card-dni-amarillo" onclick="selectDniColor('amarillo')"
+                        class="text-left p-4 rounded-2xl border-2 border-slate-200 hover:border-amber-500 bg-white transition-all space-y-2.5 group">
+                        <div class="flex items-center justify-between">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-extrabold">
+                                <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                                DNI AMARILLO
+                            </span>
+                            <i data-lucide="check-circle-2" id="check-dni-amarillo" class="w-5 h-5 text-amber-600 hidden"></i>
+                        </div>
+                        <p class="text-xs font-bold text-slate-900">Formato DNI Amarillo (Referencia de documento amarillo)</p>
+                        <p class="text-[11px] text-slate-600 leading-relaxed">
+                            Campos detectados: <strong>CUI / DNI</strong>, <strong>Apellidos</strong>, <strong>Prenombres</strong>, <strong>Sexo</strong>, <strong>Nacionalidad</strong>, <strong>Fecha de nacimiento</strong>, <strong>Estado civil</strong>, <strong>Fecha de caducidad</strong>, <strong>Fecha de emisión</strong> y <strong>Nro. de tarjeta</strong>.
+                        </p>
+                    </button>
+                </div>
+            </div>
+
+            <!-- PASO 2: CÁMARA DEL DISPOSITIVO + FOTO DE RESPALDO + OCR -->
+            <div id="dni-camera-section" class="opacity-50 pointer-events-none transition-opacity bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 space-y-4 shadow-2xs">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-blue-600">Paso 2 · Cámara y OCR</span>
+                        <h3 class="text-sm sm:text-base font-bold text-slate-900">Encuadra el DNI y captura los datos</h3>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" id="btn-start-camera" onclick="startDeviceCamera()"
+                            class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5">
+                            <i data-lucide="video" class="w-3.5 h-3.5"></i>
+                            <span>Activar Cámara</span>
+                        </button>
+                        <button type="button" id="btn-stop-camera" onclick="stopDeviceCamera()"
+                            class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5">
+                            <i data-lucide="video-off" class="w-3.5 h-3.5"></i>
+                            <span>Detener</span>
+                        </button>
+                        <label class="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                            <i data-lucide="image-up" class="w-3.5 h-3.5"></i>
+                            <span>Subir / Tomar Foto</span>
+                            <input type="file" id="dni-file-input" accept="image/*" capture="environment" onchange="handleDniImageFile(event)" class="hidden">
+                        </label>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+                    <!-- Visor de cámara en vivo -->
+                    <div class="space-y-2.5">
+                        <div class="relative w-full aspect-[4/3] bg-slate-900 rounded-2xl overflow-hidden border border-slate-800 flex items-center justify-center">
+                            <video id="dni-video-preview" autoplay playsinline muted class="w-full h-full object-cover hidden"></video>
+                            <div id="dni-camera-placeholder" class="text-center p-6 text-slate-400 space-y-2">
+                                <i data-lucide="camera" class="w-9 h-9 mx-auto text-slate-500"></i>
+                                <p class="text-xs font-semibold text-slate-300">Cámara en espera</p>
+                                <p class="text-[11px] text-slate-400">Pulsa "Activar Cámara" o usa "Subir / Tomar Foto"</p>
+                            </div>
+                            <!-- Guía rectangular de encuadre del DNI -->
+                            <div class="pointer-events-none absolute inset-4 border-2 border-dashed border-white/60 rounded-xl flex items-end justify-center pb-2">
+                                <span class="text-[10px] font-bold bg-slate-950/70 text-white px-2.5 py-0.5 rounded-full">
+                                    Alinea el DNI dentro del marco
+                                </span>
+                            </div>
+                            <div class="pointer-events-none absolute inset-x-6 top-6 h-0.5 bg-sky-400/80 dni-scan-line"></div>
+                        </div>
+
+                        <button type="button" id="btn-capture-frame" onclick="captureFrameAndRunOCR()"
+                            class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-xs">
+                            <i data-lucide="scan-text" class="w-4 h-4"></i>
+                            <span>Capturar Fotograma y Leer Texto (OCR)</span>
+                        </button>
+                    </div>
+
+                    <!-- Fotograma capturado / Canvas para OCR -->
+                    <div class="space-y-2.5">
+                        <div class="w-full aspect-[4/3] bg-slate-100 rounded-2xl overflow-hidden border border-slate-200 flex items-center justify-center relative">
+                            <canvas id="dni-capture-canvas" class="max-w-full max-h-full object-contain hidden"></canvas>
+                            <div id="dni-canvas-empty" class="text-center p-6 text-slate-400 space-y-1.5">
+                                <i data-lucide="file-scan" class="w-8 h-8 mx-auto text-slate-400"></i>
+                                <p class="text-xs font-semibold text-slate-600">Imagen capturada para OCR</p>
+                                <p class="text-[11px]">Aquí aparecerá la foto procesada antes de extraer los campos</p>
+                            </div>
+                        </div>
+
+                        <div id="ocr-status-box" class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                            <span id="ocr-status-text" class="font-semibold text-slate-700">Selecciona DNI Azul o DNI Amarillo para comenzar.</span>
+                            <span id="ocr-progress-badge" class="font-mono text-[11px] font-bold text-blue-600">0%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PASO 3: FORMULARIO EDITABLE SEGÚN COLOR DE DNI Y GUARDADO -->
+            <div id="dni-form-section" class="opacity-50 pointer-events-none transition-opacity bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 space-y-4 shadow-2xs">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                    <div>
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-blue-600">Paso 3 · Verificación y Guardado</span>
+                        <h3 id="dni-form-title" class="text-sm sm:text-base font-bold text-slate-900">Datos detectados del DNI</h3>
+                    </div>
+                    <button type="button" onclick="clearDniFormFields()"
+                        class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
+                        Limpiar campos
+                    </button>
+                </div>
+
+                <!-- Campos específicos para DNI AMARILLO -->
+                <div id="fields-dni-amarillo" class="hidden grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">CUI / DNI</label>
+                        <input type="text" id="ama-cui-dni" placeholder="Ej. 46842474-1" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Apellidos</label>
+                        <input type="text" id="ama-apellidos" placeholder="Ej. PEREZ QUISPE" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Prenombres</label>
+                        <input type="text" id="ama-prenombres" placeholder="Ej. ERICK ANDRE" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Sexo</label>
+                        <input type="text" id="ama-sexo" placeholder="M / F" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Nacionalidad</label>
+                        <input type="text" id="ama-nacionalidad" placeholder="PER" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Fecha de nacimiento</label>
+                        <input type="text" id="ama-nacimiento" placeholder="DD MM AAAA" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Estado civil</label>
+                        <input type="text" id="ama-estado-civil" placeholder="SOLTERO" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Fecha de caducidad</label>
+                        <input type="text" id="ama-caducidad" placeholder="DD MM AAAA" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Fecha de emisión</label>
+                        <input type="text" id="ama-emision" placeholder="DD MM AAAA" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+                    </div>
+                    <div class="sm:col-span-2 lg:col-span-3">
+                        <label class="block font-semibold text-slate-700 mb-1">Nro. de tarjeta</label>
+                        <input type="text" id="ama-nro-tarjeta" placeholder="Ej. 0207028037" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono">
+                    </div>
+                </div>
+
+                <!-- Campos específicos para DNI AZUL -->
+                <div id="fields-dni-azul" class="hidden grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">DNI / CUI</label>
+                        <input type="text" id="azu-dni" placeholder="Ej. 23679011-3" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Primer Apellido</label>
+                        <input type="text" id="azu-primer-apellido" placeholder="Ej. PEREZ" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Segundo Apellido</label>
+                        <input type="text" id="azu-segundo-apellido" placeholder="Ej. QUISPE" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Pre Nombres</label>
+                        <input type="text" id="azu-prenombres" placeholder="Ej. JULIO JUAN" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Nacimiento (Fecha y Ubigeo)</label>
+                        <input type="text" id="azu-nacimiento-ubigeo" placeholder="Ej. 27 05 1949 / 110601" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Sexo</label>
+                        <input type="text" id="azu-sexo" placeholder="M / F" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Estado Civil</label>
+                        <input type="text" id="azu-estado-civil" placeholder="S / C" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Fecha Inscripción</label>
+                        <input type="text" id="azu-inscripcion" placeholder="DD MM AAAA" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Fecha Emisión</label>
+                        <input type="text" id="azu-emision" placeholder="DD MM AAAA" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Fecha Caducidad</label>
+                        <input type="text" id="azu-caducidad" placeholder="DD MM AAAA o NO CADUCA" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block font-semibold text-slate-700 mb-1">Zona MRZ (`I&lt;PER...`)</label>
+                        <textarea id="azu-mrz" rows="2" placeholder="I<PER23679011<5..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-[11px]"></textarea>
+                    </div>
+                </div>
+
+                <!-- Texto crudo OCR opcional para depuración o copia -->
+                <details class="text-xs bg-slate-50 border border-slate-200 rounded-xl p-3">
+                    <summary class="font-semibold text-slate-600 cursor-pointer">Ver texto bruto reconocido por OCR</summary>
+                    <textarea id="ocr-raw-text" rows="4" class="mt-2 w-full p-2.5 bg-white border border-slate-200 rounded-lg font-mono text-[11px] text-slate-700"></textarea>
+                </details>
+
+                <!-- Acciones de guardado y exportación -->
+                <div class="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="copyCapturedDniSummary()"
+                        class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5">
+                        <i data-lucide="copy" class="w-4 h-4"></i>
+                        <span>Copiar Datos</span>
+                    </button>
+                    <button type="button" onclick="saveCapturedDniToRecords(false)"
+                        class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5">
+                        <i data-lucide="save" class="w-4 h-4"></i>
+                        <span>Guardar en Registros y Tabla</span>
+                    </button>
+                    <button type="button" onclick="saveCapturedDniToRecords(true)"
+                        class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5">
+                        <i data-lucide="check-check" class="w-4 h-4"></i>
+                        <span>Guardar y Volver</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODALES AUXILIARES (AGREGAR PDF, VISTA PREVIA TABLA, VER PDF)        -->
+    <!-- ===================================================================== -->
+    <div id="add-pdf-modal" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="text-sm font-bold text-slate-900">Agregar PDF y Tabla</h3>
+                <button type="button" onclick="closeAddPdfModal()" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="space-y-3 text-xs">
+                <label class="block p-4 border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-2xl text-center cursor-pointer bg-slate-50">
+                    <i data-lucide="file-up" class="w-7 h-7 mx-auto text-blue-600 mb-1.5"></i>
+                    <span class="block font-bold text-slate-800">Selecciona un archivo PDF</span>
+                    <span class="block text-[11px] text-slate-500 mt-0.5">Se adjuntará para vista previa y podrás editar la tabla</span>
+                    <input type="file" id="pdf-upload-input" accept="application/pdf" onchange="handlePdfFileSelected(event)" class="hidden">
+                </label>
+                <div id="pdf-selected-info" class="text-[11px] text-slate-500 font-medium">Ningún PDF seleccionado aún.</div>
+            </div>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeAddPdfModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-semibold text-xs">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="table-preview-modal" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-3xl w-full p-5 shadow-xl space-y-4 max-h-[88vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="text-sm font-bold text-slate-900">Vista Previa de Tabla</h3>
+                <button type="button" onclick="closeTablePreviewModal()" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead id="preview-modal-head" class="bg-slate-50 border-b border-slate-200 font-bold text-slate-700"></thead>
+                    <tbody id="preview-modal-body" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="pdf-viewer-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-4xl w-full p-4 shadow-xl space-y-3 h-[85vh] flex flex-col">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                <h3 id="pdf-viewer-title" class="text-sm font-bold text-slate-900">Vista Previa PDF</h3>
+                <button type="button" onclick="closePdfViewerModal()" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <iframe id="pdf-viewer-frame" src="" class="w-full flex-1 rounded-xl border border-slate-200 bg-slate-100"></iframe>
+        </div>
+    </div>
+
+    <!-- Toast de notificación -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 transform translate-y-24 opacity-0 transition-all duration-300 z-50 text-xs font-semibold whitespace-nowrap">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toast-msg">Listo</span>
+    </div>
+
+    <script>
+        // =====================================================================
+        // ESTADO GLOBAL Y PERSISTENCIA
+        // =====================================================================
+        let editableColumns = JSON.parse(localStorage.getItem('hyo_editable_cols')) || [
+            'Código / DNI', 'Nombre / Descripción', 'Categoría', 'Estado'
+        ];
+        let editableRows = JSON.parse(localStorage.getItem('hyo_editable_rows')) || [
+            ['46842474-1', 'ERICK ANDRE PEREZ QUISPE', 'DNI Amarillo', 'Verificado'],
+            ['23679011-3', 'JULIO JUAN PEREZ QUISPE', 'DNI Azul', 'Verificado']
+        ];
+
+        let dniRecords = JSON.parse(localStorage.getItem('hyo_dni_records')) || [];
+        let attachedPdfDataUrl = '';
+        let attachedPdfName = '';
+
+        // Catálogo DXN Perú: las columnas moradas ("Unidad de medida", "Contenido", "Precio Menudeo")
+        // se excluyen por defecto (checkboxes desmarcados al iniciar).
+        const dxnCatalogItems = [
+            { codigo: 'DXN-001', producto: 'RG 90 Cápsulas', unidadMedida: 'Frasco', contenido: '90 caps x 270 mg', precioMenudeo: 118.00, precioDistribuidor: 98.00, pv: 28 },
+            { codigo: 'DXN-002', producto: 'GL 90 Cápsulas', unidadMedida: 'Frasco', contenido: '90 caps x 450 mg', precioMenudeo: 118.00, precioDistribuidor: 98.00, pv: 28 },
+            { codigo: 'DXN-003', producto: 'Lingzhi Coffee 3 in 1', unidadMedida: 'Caja', contenido: '20 sobres x 21 g', precioMenudeo: 68.00, precioDistribuidor: 56.00, pv: 13 },
+            { codigo: 'DXN-004', producto: 'Cocozhi', unidadMedida: 'Caja', contenido: '20 sobres x 32 g', precioMenudeo: 78.00, precioDistribuidor: 64.00, pv: 15 },
+            { codigo: 'DXN-005', producto: 'Spirulina Cereal', unidadMedida: 'Caja', contenido: '30 sobres x 30 g', precioMenudeo: 96.00, precioDistribuidor: 79.00, pv: 19 },
+            { codigo: 'DXN-006', producto: 'Ganozhi Toothpaste', unidadMedida: 'Tubo', contenido: '150 g', precioMenudeo: 36.00, precioDistribuidor: 29.00, pv: 6 }
+        ];
+
+        let selectedDniColor = null; // 'azul' | 'amarillo'
+        let cameraStream = null;
+
+        function persistAppState() {
+            localStorage.setItem('hyo_editable_cols', JSON.stringify(editableColumns));
+            localStorage.setItem('hyo_editable_rows', JSON.stringify(editableRows));
+            localStorage.setItem('hyo_dni_records', JSON.stringify(dniRecords));
+            updateDniRecordsCounter();
+        }
+
+        function updateDniRecordsCounter() {
+            const el = document.getElementById('dni-records-count');
+            if (el) el.textContent = dniRecords.length;
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-24', 'opacity-0');
+            }, 2600);
+        }
+
+        // =====================================================================
+        // NAVEGACIÓN ENTRE PÁGINA PRINCIPAL Y PÁGINA SEPARADA DE DNI
+        // =====================================================================
+        function openDniCapturePage() {
+            document.getElementById('main-workspace-page').classList.add('hidden');
+            document.getElementById('dni-capture-page').classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            lucide.createIcons();
+        }
+
+        function closeDniCapturePage() {
+            stopDeviceCamera();
+            document.getElementById('dni-capture-page').classList.add('hidden');
+            document.getElementById('main-workspace-page').classList.remove('hidden');
+            renderEditableTable();
+            renderDniRecords();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            lucide.createIcons();
+        }
+
+        function switchWorkspaceTab(tabName) {
+            const tabs = ['tables', 'dxn', 'dni-records'];
+            tabs.forEach(t => {
+                const section = document.getElementById(`workspace-${t}`);
+                const btn = document.getElementById(`subtab-btn-${t}`);
+                if (t === tabName) {
+                    section?.classList.remove('hidden');
+                    btn.className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white flex items-center gap-1.5 transition-all';
+                } else {
+                    section?.classList.add('hidden');
+                    btn.className = 'px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 flex items-center gap-1.5 transition-all';
+                }
+            });
+            if (tabName === 'dxn') renderDxnCatalog();
+            if (tabName === 'dni-records') renderDniRecords();
+            if (tabName === 'tables') renderEditableTable();
+            lucide.createIcons();
+        }
+
+        // =====================================================================
+        // PASO 1 OBLIGATORIO: SELECCIÓN DE COLOR DE DNI (AZUL O AMARILLO)
+        // =====================================================================
+        function selectDniColor(color) {
+            selectedDniColor = color;
+
+            const cardAzul = document.getElementById('card-dni-azul');
+            const cardAmarillo = document.getElementById('card-dni-amarillo');
+            const checkAzul = document.getElementById('check-dni-azul');
+            const checkAmarillo = document.getElementById('check-dni-amarillo');
+            const pill = document.getElementById('selected-dni-type-pill');
+            const formAzul = document.getElementById('fields-dni-azul');
+            const formAmarillo = document.getElementById('fields-dni-amarillo');
+            const formTitle = document.getElementById('dni-form-title');
+
+            if (color === 'azul') {
+                cardAzul.className = 'text-left p-4 rounded-2xl border-2 border-sky-600 bg-sky-50/50 transition-all space-y-2.5 ring-2 ring-sky-200';
+                cardAmarillo.className = 'text-left p-4 rounded-2xl border-2 border-slate-200 hover:border-amber-500 bg-white transition-all space-y-2.5';
+                checkAzul.classList.remove('hidden');
+                checkAmarillo.classList.add('hidden');
+                pill.textContent = 'DNI AZUL seleccionado';
+                pill.className = 'text-xs font-bold px-3 py-1 rounded-full bg-sky-100 text-sky-800';
+                formAzul.classList.remove('hidden');
+                formAzul.classList.add('grid');
+                formAmarillo.classList.add('hidden');
+                formAmarillo.classList.remove('grid');
+                formTitle.textContent = 'Datos detectados · DNI Azul';
+            } else {
+                cardAmarillo.className = 'text-left p-4 rounded-2xl border-2 border-amber-500 bg-amber-50/60 transition-all space-y-2.5 ring-2 ring-amber-200';
+                cardAzul.className = 'text-left p-4 rounded-2xl border-2 border-slate-200 hover:border-sky-500 bg-white transition-all space-y-2.5';
+                checkAmarillo.classList.remove('hidden');
+                checkAzul.classList.add('hidden');
+                pill.textContent = 'DNI AMARILLO seleccionado';
+                pill.className = 'text-xs font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-900';
+                formAmarillo.classList.remove('hidden');
+                formAmarillo.classList.add('grid');
+                formAzul.classList.add('hidden');
+                formAzul.classList.remove('grid');
+                formTitle.textContent = 'Datos detectados · DNI Amarillo';
+            }
+
+            // Habilitar secciones de cámara y formulario
+            document.getElementById('dni-camera-section').classList.remove('opacity-50', 'pointer-events-none');
+            document.getElementById('dni-form-section').classList.remove('opacity-50', 'pointer-events-none');
+            document.getElementById('ocr-status-text').textContent =
+                `Listo para capturar DNI ${color.toUpperCase()}. Activa la cámara o sube una foto.`;
+            lucide.createIcons();
+        }
+
+        // =====================================================================
+        // PASO 2: CÁMARA DEL DISPOSITIVO, CANVAS Y OCR CON TESSERACT.JS
+        // =====================================================================
+        async function startDeviceCamera() {
+            if (!selectedDniColor) {
+                showToast('Primero selecciona DNI Azul o DNI Amarillo');
+                return;
+            }
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showToast('Cámara no disponible en este navegador. Usa "Subir / Tomar Foto".');
+                return;
+            }
+            try {
+                stopDeviceCamera();
+                cameraStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: { ideal: 'environment' } },
+                    audio: false
+                });
+                const video = document.getElementById('dni-video-preview');
+                video.srcObject = cameraStream;
+                video.classList.remove('hidden');
+                document.getElementById('dni-camera-placeholder').classList.add('hidden');
+                document.getElementById('ocr-status-text').textContent = 'Cámara activa. Encuadra el DNI y pulsa Capturar Fotograma.';
+            } catch (err) {
+                showToast('Permiso de cámara denegado o no disponible. Usa "Subir / Tomar Foto".');
+            }
+        }
+
+        function stopDeviceCamera() {
+            if (cameraStream) {
+                cameraStream.getTracks().forEach(track => track.stop());
+                cameraStream = null;
+            }
+            const video = document.getElementById('dni-video-preview');
+            if (video) {
+                video.srcObject = null;
+                video.classList.add('hidden');
+            }
+            document.getElementById('dni-camera-placeholder')?.classList.remove('hidden');
+        }
+
+        function drawImageSourceToCanvas(source, srcWidth, srcHeight) {
+            const canvas = document.getElementById('dni-capture-canvas');
+            const maxWidth = 1280;
+            const scale = srcWidth > maxWidth ? maxWidth / srcWidth : 1;
+            canvas.width = Math.round(srcWidth * scale);
+            canvas.height = Math.round(srcHeight * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+            canvas.classList.remove('hidden');
+            document.getElementById('dni-canvas-empty').classList.add('hidden');
+            return canvas;
+        }
+
+        function handleDniImageFile(event) {
+            if (!selectedDniColor) {
+                showToast('Primero selecciona DNI Azul o DNI Amarillo');
+                event.target.value = '';
+                return;
+            }
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const img = new Image();
+                img.onload = function () {
+                    drawImageSourceToCanvas(img, img.width, img.height);
+                    runOcrOnCapturedCanvas();
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function captureFrameAndRunOCR() {
+            if (!selectedDniColor) {
+                showToast('Primero selecciona DNI Azul o DNI Amarillo');
+                return;
+            }
+            const video = document.getElementById('dni-video-preview');
+            if (!cameraStream || video.readyState < 2) {
+                showToast('Activa la cámara o selecciona "Subir / Tomar Foto"');
+                return;
+            }
+            drawImageSourceToCanvas(video, video.videoWidth, video.videoHeight);
+            runOcrOnCapturedCanvas();
+        }
+
+        async function runOcrOnCapturedCanvas() {
+            const canvas = document.getElementById('dni-capture-canvas');
+            if (!canvas || canvas.classList.contains('hidden')) {
+                showToast('No hay imagen capturada para leer');
+                return;
+            }
+
+            const statusText = document.getElementById('ocr-status-text');
+            const progressBadge = document.getElementById('ocr-progress-badge');
+            statusText.textContent = 'Procesando imagen con OCR (Tesseract.js)...';
+            progressBadge.textContent = '10%';
+
+            try {
+                if (typeof Tesseract === 'undefined') {
+                    throw new Error('Tesseract no cargado');
+                }
+                const result = await Tesseract.recognize(canvas, 'spa+eng', {
+                    logger: m => {
+                        if (m.status === 'recognizing text' && typeof m.progress === 'number') {
+                            progressBadge.textContent = `${Math.round(m.progress * 100)}%`;
+                        }
+                    }
+                });
+
+                const rawText = (result && result.data && result.data.text) ? result.data.text : '';
+                document.getElementById('ocr-raw-text').value = rawText;
+                progressBadge.textContent = '100%';
+                statusText.textContent = `Lectura completada (${selectedDniColor === 'azul' ? 'DNI Azul' : 'DNI Amarillo'}). Revisa los campos.`;
+
+                if (selectedDniColor === 'amarillo') {
+                    parseDniAmarilloText(rawText);
+                } else {
+                    parseDniAzulText(rawText);
+                }
+                showToast('OCR finalizado. Verifica y edita si es necesario.');
+            } catch (err) {
+                progressBadge.textContent = 'Error';
+                statusText.textContent = 'No se pudo completar el OCR automático. Puedes llenar o corregir los campos manualmente.';
+                showToast('OCR no disponible en este momento; completa los campos manualmente.');
+            }
+        }
+
+        // =====================================================================
+        // PARSERS DE REFERENCIA: DNI AMARILLO Y DNI AZUL
+        // =====================================================================
+        function parseDniAmarilloText(rawText) {
+            const clean = rawText.toUpperCase();
+            const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+            // CUI / DNI (ej. 46842474-1 o 8 dígitos)
+            const cuiMatch = clean.match(/\b(\d{8}(?:\s*-\s*\d)?)\b/);
+            if (cuiMatch) document.getElementById('ama-cui-dni').value = cuiMatch[1].replace(/\s+/g, '');
+
+            // Fechas DD MM AAAA
+            const dates = clean.match(/\b\d{2}\s+\d{2}\s+\d{4}\b/g) || [];
+            if (dates[0]) document.getElementById('ama-nacimiento').value = dates[0];
+            if (dates[1]) document.getElementById('ama-caducidad').value = dates[1];
+            if (dates[2]) document.getElementById('ama-emision').value = dates[2];
+
+            // Sexo y Nacionalidad
+            if (/\bPER\b/.test(clean)) document.getElementById('ama-nacionalidad').value = 'PER';
+            const sexMatch = clean.match(/\bSEXO\b[\s\S]{0,20}\b([MF])\b/) || clean.match(/\b([MF])\s+PER\b/);
+            if (sexMatch) document.getElementById('ama-sexo').value = sexMatch[1];
+
+            // Estado civil
+            const civilMatch = clean.match(/\b(SOLTERO|CASADO|VIUDO|DIVORCIADO|SOLTERA|CASADA)\b/);
+            if (civilMatch) document.getElementById('ama-estado-civil').value = civilMatch[1];
+
+            // Nro. de tarjeta (ej. 0207028037)
+            const cardMatch = clean.match(/\b\d{10}\b/);
+            if (cardMatch) document.getElementById('ama-nro-tarjeta').value = cardMatch[0];
+
+            // Apellidos y Prenombres por líneas cercanas a etiquetas
+            lines.forEach((line, idx) => {
+                const upper = line.toUpperCase();
+                if (upper.includes('APELLIDOS') && lines[idx + 1] && !lines[idx + 1].toUpperCase().includes('PRENOMBRES')) {
+                    document.getElementById('ama-apellidos').value = lines[idx + 1].trim();
+                }
+                if (upper.includes('PRENOMBRES') && lines[idx + 1]) {
+                    document.getElementById('ama-prenombres').value = lines[idx + 1].trim();
+                }
+            });
+        }
+
+        function parseDniAzulText(rawText) {
+            const clean = rawText.toUpperCase();
+            const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+            // DNI / CUI (ej. 23679011-3 o 8 dígitos)
+            const dniMatch = clean.match(/\b(\d{8}(?:\s*-\s*\d)?)\b/);
+            if (dniMatch) document.getElementById('azu-dni').value = dniMatch[1].replace(/\s+/g, '');
+
+            // Fechas DD MM AAAA
+            const dates = clean.match(/\b\d{2}\s+\d{2}\s+\d{4}\b/g) || [];
+            const ubigeoMatch = clean.match(/\b\d{6}\b/);
+            if (dates[0]) {
+                document.getElementById('azu-nacimiento-ubigeo').value = ubigeoMatch
+                    ? `${dates[0]} / ${ubigeoMatch[0]}`
+                    : dates[0];
+            }
+            if (dates[1]) document.getElementById('azu-inscripcion').value = dates[1];
+            if (dates[2]) document.getElementById('azu-emision').value = dates[2];
+            if (/NO\s+CADUCA/.test(clean)) {
+                document.getElementById('azu-caducidad').value = 'NO CADUCA';
+            } else if (dates[3]) {
+                document.getElementById('azu-caducidad').value = dates[3];
+            }
+
+            // Sexo y Estado Civil
+            const sexMatch = clean.match(/\bSEXO\b[\s\S]{0,25}\b([MF])\b/) || clean.match(/\b([MF])\s+[SCVDT]\b/);
+            if (sexMatch) document.getElementById('azu-sexo').value = sexMatch[1];
+
+            const civilMatch = clean.match(/\bESTADO CIVIL\b[\s\S]{0,25}\b([SCVDT])\b/);
+            if (civilMatch) document.getElementById('azu-estado-civil').value = civilMatch[1];
+
+            // Zona MRZ (I<PER...)
+            const mrzLines = lines.filter(l => /I<PER|<<<|\d{6}[MF]\d{6}PER/i.test(l.replace(/\s+/g, '')));
+            if (mrzLines.length > 0) {
+                document.getElementById('azu-mrz').value = mrzLines.join('\n');
+            }
+
+            // Primer Apellido, Segundo Apellido y Pre Nombres
+            lines.forEach((line, idx) => {
+                const upper = line.toUpperCase();
+                if (upper.includes('PRIMER APELLIDO') && lines[idx + 1]) {
+                    document.getElementById('azu-primer-apellido').value = lines[idx + 1].trim();
+                }
+                if (upper.includes('SEGUNDO APELLIDO') && lines[idx + 1]) {
+                    document.getElementById('azu-segundo-apellido').value = lines[idx + 1].trim();
+                }
+                if ((upper.includes('PRE NOMBRES') || upper.includes('PRENOMBRES')) && lines[idx + 1]) {
+                    document.getElementById('azu-prenombres').value = lines[idx + 1].trim();
+                }
+            });
+        }
+
+        function clearDniFormFields() {
+            const inputs = document.querySelectorAll('#dni-form-section input, #dni-form-section textarea');
+            inputs.forEach(el => { el.value = ''; });
+        }
+
+        function collectCurrentDniRecord() {
+            if (!selectedDniColor) return null;
+            const now = new Date().toLocaleString('es-PE');
+
+            if (selectedDniColor === 'amarillo') {
+                const cuiDni = document.getElementById('ama-cui-dni').value.trim();
+                const apellidos = document.getElementById('ama-apellidos').value.trim();
+                const prenombres = document.getElementById('ama-prenombres').value.trim();
+                return {
+                    id: Date.now(),
+                    color: 'amarillo',
+                    colorLabel: 'DNI Amarillo',
+                    createdAt: now,
+                    docNumber: cuiDni || 'SIN-DNI',
+                    fullName: `${apellidos} ${prenombres}`.trim() || 'SIN NOMBRE',
+                    fields: {
+                        cuiDni,
+                        apellidos,
+                        prenombres,
+                        sexo: document.getElementById('ama-sexo').value.trim(),
+                        nacionalidad: document.getElementById('ama-nacionalidad').value.trim(),
+                        nacimiento: document.getElementById('ama-nacimiento').value.trim(),
+                        estadoCivil: document.getElementById('ama-estado-civil').value.trim(),
+                        caducidad: document.getElementById('ama-caducidad').value.trim(),
+                        emision: document.getElementById('ama-emision').value.trim(),
+                        nroTarjeta: document.getElementById('ama-nro-tarjeta').value.trim()
+                    }
+                };
+            } else {
+                const dni = document.getElementById('azu-dni').value.trim();
+                const primerApellido = document.getElementById('azu-primer-apellido').value.trim();
+                const segundoApellido = document.getElementById('azu-segundo-apellido').value.trim();
+                const prenombres = document.getElementById('azu-prenombres').value.trim();
+                return {
+                    id: Date.now(),
+                    color: 'azul',
+                    colorLabel: 'DNI Azul',
+                    createdAt: now,
+                    docNumber: dni || 'SIN-DNI',
+                    fullName: `${primerApellido} ${segundoApellido} ${prenombres}`.replace(/\s+/g, ' ').trim() || 'SIN NOMBRE',
+                    fields: {
+                        dni,
+                        primerApellido,
+                        segundoApellido,
+                        prenombres,
+                        nacimientoUbigeo: document.getElementById('azu-nacimiento-ubigeo').value.trim(),
+                        sexo: document.getElementById('azu-sexo').value.trim(),
+                        estadoCivil: document.getElementById('azu-estado-civil').value.trim(),
+                        inscripcion: document.getElementById('azu-inscripcion').value.trim(),
+                        emision: document.getElementById('azu-emision').value.trim(),
+                        caducidad: document.getElementById('azu-caducidad').value.trim(),
+                        mrz: document.getElementById('azu-mrz').value.trim()
+                    }
+                };
+            }
+        }
+
+        function saveCapturedDniToRecords(goBackAfter = false) {
+            const record = collectCurrentDniRecord();
+            if (!record) {
+                showToast('Selecciona primero DNI Azul o DNI Amarillo');
+                return;
+            }
+
+            dniRecords.unshift(record);
+
+            // Sincronizar también una fila útil en la tabla editable principal
+            const newRow = editableColumns.map((col, idx) => {
+                if (idx === 0) return record.docNumber;
+                if (idx === 1) return record.fullName;
+                if (idx === 2) return record.colorLabel;
+                if (idx === 3) return 'Capturado Cámara';
+                return '';
+            });
+            editableRows.unshift(newRow);
+
+            persistAppState();
+            renderEditableTable();
+            renderDniRecords();
+            showToast(`Guardado ${record.colorLabel}: ${record.fullName}`);
+
+            if (goBackAfter) {
+                closeDniCapturePage();
+                switchWorkspaceTab('dni-records');
+            }
+        }
+
+        function copyCapturedDniSummary() {
+            const record = collectCurrentDniRecord();
+            if (!record) {
+                showToast('Selecciona primero DNI Azul o DNI Amarillo');
+                return;
+            }
+            const lines = [
+                `${record.colorLabel} - ${record.fullName}`,
+                `Documento: ${record.docNumber}`,
+                ...Object.entries(record.fields).map(([k, v]) => `${k}: ${v}`)
+            ].join('\n');
+
+            const ta = document.createElement('textarea');
+            ta.value = lines;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('Datos del DNI copiados');
+        }
+
+        function renderDniRecords() {
+            const container = document.getElementById('dni-records-list');
+            if (!container) return;
+            updateDniRecordsCounter();
+
+            if (dniRecords.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full bg-slate-50 border border-slate-200 rounded-2xl p-8 text-center text-xs text-slate-500">
+                        Aún no hay registros de DNI guardados. Usa el botón <strong>"Capturar dato (Cámara)"</strong> para agregar uno.
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = dniRecords.map(rec => `
+                <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5 text-xs shadow-2xs">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="px-2.5 py-0.5 rounded-full font-bold text-[11px] ${
+                            rec.color === 'azul' ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-amber-900'
+                        }">${rec.colorLabel}</span>
+                        <span class="text-[11px] text-slate-400">${rec.createdAt}</span>
+                    </div>
+                    <div>
+                        <p class="font-extrabold text-slate-900 text-sm">${rec.fullName}</p>
+                        <p class="font-mono font-bold text-blue-600 text-xs">Doc: ${rec.docNumber}</p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5 bg-slate-50 p-2.5 rounded-xl border border-slate-100 text-[11px]">
+                        ${Object.entries(rec.fields)
+                            .filter(([, val]) => Boolean(val))
+                            .slice(0, 6)
+                            .map(([k, v]) => `<div><span class="text-slate-400">${k}:</span> <span class="font-semibold text-slate-700">${v}</span></div>`)
+                            .join('')}
+                    </div>
+                    <div class="flex justify-end pt-1">
+                        <button type="button" onclick="deleteDniRecord(${rec.id})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold">
+                            Eliminar
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function deleteDniRecord(id) {
+            dniRecords = dniRecords.filter(r => r.id !== id);
+            persistAppState();
+            renderDniRecords();
+            showToast('Registro eliminado');
+        }
+
+        function exportDniRecordsJSON() {
+            const blob = new Blob([JSON.stringify(dniRecords, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `registros_dni_hyo_${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            showToast('Registros DNI exportados en JSON');
+        }
+
+        // =====================================================================
+        // TABLA EDITABLE (ELIMINACIÓN DE COLUMNAS) Y VISTA PREVIA / PDF
+        // =====================================================================
+        function renderEditableTable() {
+            const thead = document.getElementById('editable-table-head');
+            const tbody = document.getElementById('editable-table-body');
+            if (!thead || !tbody) return;
+
+            thead.innerHTML = `
+                <tr>
+                    ${editableColumns.map((col, colIdx) => `
+                        <th class="py-2.5 px-3 border-r border-slate-200/70 last:border-r-0 min-w-[140px]">
+                            <div class="flex items-center justify-between gap-1.5">
+                                <input type="text" value="${col}" onchange="renameEditableColumn(${colIdx}, this.value)"
+                                    class="w-full bg-transparent font-bold text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 rounded px-1 py-0.5">
+                                <button type="button" onclick="deleteEditableColumn(${colIdx})" title="Eliminar columna"
+                                    class="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 shrink-0 transition-colors">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </th>
+                    `).join('')}
+                    <th class="py-2.5 px-2 text-center w-12">Acción</th>
+                </tr>
+            `;
+
+            tbody.innerHTML = editableRows.map((row, rIdx) => `
+                <tr class="hover:bg-slate-50/70">
+                    ${editableColumns.map((_, cIdx) => `
+                        <td class="p-1.5 border-r border-slate-100 last:border-r-0">
+                            <input type="text" value="${row[cIdx] || ''}" onchange="updateEditableCell(${rIdx}, ${cIdx}, this.value)"
+                                class="w-full px-2 py-1.5 rounded-lg bg-transparent hover:bg-slate-50 focus:bg-white border border-transparent focus:border-blue-400 focus:outline-none text-slate-800">
+                        </td>
+                    `).join('')}
+                    <td class="p-1.5 text-center">
+                        <button type="button" onclick="deleteEditableRow(${rIdx})" title="Eliminar fila"
+                            class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50">
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+
+            lucide.createIcons();
+        }
+
+        function renameEditableColumn(colIdx, newName) {
+            editableColumns[colIdx] = newName.trim() || `Columna ${colIdx + 1}`;
+            persistAppState();
+        }
+
+        function deleteEditableColumn(colIdx) {
+            if (editableColumns.length <= 1) {
+                showToast('Debe quedar al menos una columna');
+                return;
+            }
+            editableColumns.splice(colIdx, 1);
+            editableRows = editableRows.map(row => {
+                const copy = [...row];
+                copy.splice(colIdx, 1);
+                return copy;
+            });
+            persistAppState();
+            renderEditableTable();
+            showToast('Columna eliminada');
+        }
+
+        function addEditableColumn() {
+            editableColumns.push(`Columna ${editableColumns.length + 1}`);
+            editableRows = editableRows.map(row => [...row, '']);
+            persistAppState();
+            renderEditableTable();
+        }
+
+        function addEditableRow() {
+            editableRows.push(editableColumns.map(() => ''));
+            persistAppState();
+            renderEditableTable();
+        }
+
+        function updateEditableCell(rIdx, cIdx, val) {
+            if (!editableRows[rIdx]) return;
+            editableRows[rIdx][cIdx] = val;
+            persistAppState();
+        }
+
+        function deleteEditableRow(rIdx) {
+            editableRows.splice(rIdx, 1);
+            persistAppState();
+            renderEditableTable();
+        }
+
+        function toggleTablePreviewModal() {
+            document.getElementById('preview-modal-head').innerHTML = `
+                <tr>${editableColumns.map(c => `<th class="py-2.5 px-3">${c}</th>`).join('')}</tr>
+            `;
+            document.getElementById('preview-modal-body').innerHTML = editableRows.map(r => `
+                <tr>${editableColumns.map((_, i) => `<td class="py-2 px-3 text-slate-700">${r[i] || ''}</td>`).join('')}</tr>
+            `).join('');
+            const modal = document.getElementById('table-preview-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeTablePreviewModal() {
+            const modal = document.getElementById('table-preview-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function openAddPdfModal() {
+            const modal = document.getElementById('add-pdf-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeAddPdfModal() {
+            const modal = document.getElementById('add-pdf-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function handlePdfFileSelected(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            attachedPdfName = file.name;
+            document.getElementById('pdf-selected-info').textContent = `Seleccionado: ${file.name}`;
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                attachedPdfDataUrl = e.target.result;
+                document.getElementById('attached-pdf-banner').classList.remove('hidden');
+                document.getElementById('attached-pdf-name').textContent = attachedPdfName;
+                document.getElementById('attached-pdf-note').textContent = '· Tabla lista para editar';
+
+                // Agrega una fila de referencia del PDF a la tabla editable
+                editableRows.unshift(editableColumns.map((col, i) => {
+                    if (i === 0) return 'PDF';
+                    if (i === 1) return attachedPdfName;
+                    if (i === 2) return 'Documento';
+                    if (i === 3) return 'Adjunto';
+                    return '';
+                }));
+                persistAppState();
+                renderEditableTable();
+                closeAddPdfModal();
+                showToast('PDF agregado y fila añadida a la tabla editable');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function openPdfViewerModal() {
+            if (!attachedPdfDataUrl) return;
+            document.getElementById('pdf-viewer-title').textContent = `Vista Previa: ${attachedPdfName}`;
+            document.getElementById('pdf-viewer-frame').src = attachedPdfDataUrl;
+            const modal = document.getElementById('pdf-viewer-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closePdfViewerModal() {
+            const modal = document.getElementById('pdf-viewer-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function clearAttachedPdf() {
+            attachedPdfDataUrl = '';
+            attachedPdfName = '';
+            document.getElementById('attached-pdf-banner').classList.add('hidden');
+            document.getElementById('pdf-selected-info').textContent = 'Ningún PDF seleccionado aún.';
+            showToast('PDF quitado');
+        }
+
+        // =====================================================================
+        // CATÁLOGO DXN PERÚ (EXCLUYE POR DEFECTO COLUMNAS MORADAS)
+        // =====================================================================
+        function renderDxnCatalog() {
+            const incUnidad = document.getElementById('dxn-inc-unidad')?.checked || false;
+            const incContenido = document.getElementById('dxn-inc-contenido')?.checked || false;
+            const incMenudeo = document.getElementById('dxn-inc-menudeo')?.checked || false;
+            const query = (document.getElementById('dxn-search-input')?.value || '').toLowerCase().trim();
+
+            const cols = [
+                { key: 'codigo', label: 'Código' },
+                { key: 'producto', label: 'Producto DXN Perú' },
+                ...(incUnidad ? [{ key: 'unidadMedida', label: 'Unidad de medida', purple: true }] : []),
+                ...(incContenido ? [{ key: 'contenido', label: 'Contenido', purple: true }] : []),
+                ...(incMenudeo ? [{ key: 'precioMenudeo', label: 'Precio Menudeo (S/)', purple: true }] : []),
+                { key: 'precioDistribuidor', label: 'Precio Distribuidor (S/)' },
+                { key: 'pv', label: 'PV' }
+            ];
+
+            document.getElementById('dxn-table-head').innerHTML = `
+                <tr>
+                    ${cols.map(c => `
+                        <th class="py-2.5 px-3 ${c.purple ? 'bg-purple-50 text-purple-900' : ''}">${c.label}</th>
+                    `).join('')}
+                </tr>
+            `;
+
+            const filtered = dxnCatalogItems.filter(item =>
+                item.codigo.toLowerCase().includes(query) || item.producto.toLowerCase().includes(query)
+            );
+
+            document.getElementById('dxn-table-body').innerHTML = filtered.map(item => `
+                <tr class="hover:bg-slate-50/70">
+                    ${cols.map(c => {
+                        let val = item[c.key];
+                        if (c.key === 'precioMenudeo' || c.key === 'precioDistribuidor') {
+                            val = `S/ ${Number(val).toFixed(2)}`;
+                        }
+                        return `<td class="py-2.5 px-3 ${c.purple ? 'bg-purple-50/40 text-purple-900 font-medium' : 'text-slate-800 font-semibold'}">${val}</td>`;
+                    }).join('')}
+                </tr>
+            `).join('');
+        }
+
+        // =====================================================================
+        // INICIALIZACIÓN
+        // =====================================================================
+        document.addEventListener('DOMContentLoaded', () => {
+            updateDniRecordsCounter();
+            renderEditableTable();
+            renderDxnCatalog();
+            renderDniRecords();
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
+```
