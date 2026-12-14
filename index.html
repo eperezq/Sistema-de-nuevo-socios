@@ -880,26 +880,20 @@
                 const isSelected = selectedRowIds.has(row.id);
                 const isHighlighted = idx === activeSuggestionIndex;
                 const primaryName = getRowProductName(doc, row);
-                const distVal = row.distPrice !== undefined ? `Dist. S/ ${parseNumericCell(row.distPrice).toFixed(2)}` : '';
-                const retailVal = row.retailPrice !== undefined ? `Men. S/ ${parseNumericCell(row.retailPrice).toFixed(2)}` : '';
-                const svVal = row.sv !== undefined ? `SV ${parseNumericCell(row.sv).toFixed(2)}` : '';
-                const pvVal = row[pvKey] !== undefined ? `${parseNumericCell(row[pvKey]).toFixed(2)} PV` : '';
+                const pvVal = row[pvKey] !== undefined ? `${parseNumericCell(row[pvKey]).toFixed(2)} PV` : '0.00 PV';
 
                 return `
                     <li data-suggestion-idx="${idx}"
-                        class="px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                        class="px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer transition-colors ${
                             isHighlighted ? 'bg-blue-50' : 'hover:bg-slate-50'
                         }">
-                        <div onclick="chooseSearchSuggestion(${row.id})" class="min-w-0 flex-1">
-                            <p class="text-xs font-bold text-slate-900 truncate">
+                        <div onclick="chooseSearchSuggestion(${row.id})" class="min-w-0 flex-1 flex items-center justify-between gap-2">
+                            <p class="text-xs font-bold text-slate-900 leading-snug break-words">
                                 ${highlightQueryMatch(primaryName, q)}
                             </p>
-                            <div class="flex flex-wrap items-center gap-2 mt-0.5 text-[11px]">
-                                ${distVal ? `<span class="font-semibold text-slate-700">${distVal}</span>` : ''}
-                                ${retailVal ? `<span class="font-semibold text-indigo-700">${retailVal}</span>` : ''}
-                                ${svVal ? `<span class="text-emerald-700 font-medium">${svVal}</span>` : ''}
-                                ${pvVal ? `<span class="px-1.5 py-0.2 rounded bg-blue-100 text-blue-800 font-extrabold">${pvVal}</span>` : ''}
-                            </div>
+                            <span class="px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 text-[11px] font-extrabold shrink-0">
+                                ${pvVal}
+                            </span>
                         </div>
 
                         <button type="button" onclick="quickSelectFromSuggestion(event, ${row.id})"
@@ -2159,3 +2153,4 @@
     </script>
 </body>
 </html>
+```
