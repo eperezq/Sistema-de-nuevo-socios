@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -12,19 +11,21 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
-    <!-- PDF.js CDN para lectura y extracción precisa de texto y coordenadas de PDFs -->
+    <!-- PDF.js CDN para lectura y extracción de texto de PDFs -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
     <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
+        if (window.tailwind) {
+            tailwind.config = {
+                theme: {
+                    extend: {
+                        fontFamily: {
+                            sans: ['Inter', 'sans-serif'],
+                        }
                     }
                 }
-            }
-        };
+            };
+        }
         if (window.pdfjsLib) {
             pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
         }
@@ -35,7 +36,6 @@
             font-family: 'Inter', sans-serif;
             -webkit-tap-highlight-color: transparent;
         }
-        /* Scrollbars limpios para tabla, vista previa y sugerencias */
         .custom-scroll::-webkit-scrollbar {
             width: 8px;
             height: 8px;
@@ -51,14 +51,13 @@
         .custom-scroll::-webkit-scrollbar-thumb:hover {
             background: #94a3b8;
         }
-        /* Cabecera azul fijada con sombra sutil al hacer scroll */
         thead.sticky-blue-header th {
             position: sticky;
             top: 0;
             z-index: 20;
-            background-color: #1d4ed8; /* blue-700 */
+            background-color: #1d4ed8;
             color: #ffffff;
-            box-shadow: 0 2px 4px -1px rgba(15, 23, 42, 0.2);
+            box-shadow: 0 2px 4px -1px rgba(15, 23, 42, 0.15);
         }
     </style>
 </head>
@@ -67,7 +66,6 @@
     <!-- BARRA SUPERIOR DE NAVEGACIÓN -->
     <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-2xs">
         <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3">
-            <!-- Identidad del sistema -->
             <div class="flex items-center gap-3 min-w-0">
                 <div class="w-10 h-10 rounded-xl bg-blue-700 text-white flex items-center justify-center shadow-xs shrink-0">
                     <i data-lucide="layers" class="w-5 h-5"></i>
@@ -79,23 +77,22 @@
                             DXN Perú & PDF
                         </span>
                     </div>
-                    <p class="text-[11px] text-slate-500 truncate">Extractor tabular PDF inteligente, columnas por documento y suma PV</p>
+                    <p class="text-[11px] text-slate-500 truncate">Gestión de listas de precios, cálculo de PV y edición inline</p>
                 </div>
             </div>
 
-            <!-- Navegación multipágina -->
             <nav class="flex items-center gap-1.5 sm:gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200/80">
                 <button type="button" onclick="navigateToPage('main')" id="nav-btn-main"
                     class="px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all bg-white text-blue-700 shadow-2xs">
                     <i data-lucide="table-2" class="w-4 h-4"></i>
-                    <span>Tabla &</span>
+                    <span>Tabla & Precios</span>
                 </button>
                 <button type="button" onclick="navigateToPage('docs')" id="nav-btn-docs"
                     class="px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-600 hover:text-slate-900">
                     <i data-lucide="folder-open" class="w-4 h-4"></i>
                     <span class="hidden sm:inline">Documentos subidos</span>
                     <span class="sm:hidden">Docs</span>
-                    <span id="docs-count-badge" class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-600 text-white">1</span>
+                    <span id="docs-count-badge" class="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-blue-600 text-white">1</span>
                 </button>
             </nav>
         </div>
@@ -105,11 +102,11 @@
     <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 space-y-5">
 
         <!-- ===================================================================== -->
-        <!-- PÁGINA 1: VISTA PRINCIPAL (TABLA, BÚSQUEDA CON ALTERNATIVAS Y PREVIEW) -->
+        <!-- PÁGINA 1: VISTA PRINCIPAL                                             -->
         <!-- ===================================================================== -->
         <section id="page-main" class="space-y-5">
 
-            <!-- Tarjeta de cabecera del documento activo y acciones -->
+            <!-- Tarjeta del documento activo y acciones -->
             <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-4">
                 <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                     <div class="space-y-1 min-w-0">
@@ -118,14 +115,13 @@
                                 <i data-lucide="file-check-2" class="w-3.5 h-3.5"></i>
                                 Documento Activo
                             </span>
-                            <span id="active-doc-meta" class="text-xs text-slate-500 font-medium">51 filas • 4 columnas visibles</span>
+                            <span id="active-doc-meta" class="text-xs text-slate-500 font-medium">51 productos • 5 columnas visibles</span>
                         </div>
                         <h2 id="active-doc-title" class="text-sm sm:text-base font-extrabold text-slate-900 leading-snug">
                             Lista de precios de Distribuidor Independiente (PERÚ) — Efectivo desde el 1ro de Setiembre del 2026 — Alimentos y Bebidas
                         </h2>
                     </div>
 
-                    <!-- Botones de acción del documento -->
                     <div class="flex flex-wrap items-center gap-2 shrink-0">
                         <label class="cursor-pointer px-3.5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold flex items-center gap-2 shadow-2xs transition-colors">
                             <i data-lucide="file-up" class="w-4 h-4"></i>
@@ -145,32 +141,25 @@
                             <span>Fila</span>
                         </button>
 
-                        <button type="button" onclick="resetAppCache()" title="Limpiar caché y restaurar catálogo oficial"
+                        <button type="button" onclick="resetAppCache()" title="Restaurar datos por defecto"
                             class="px-3 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold flex items-center gap-1.5 transition-colors">
-                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-                            <span class="hidden sm:inline">Reiniciar Caché</span>
+                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                            <span class="hidden sm:inline">Reiniciar</span>
                         </button>
                     </div>
                 </div>
 
-                <!-- BARRA RÁPIDA DE COLUMNAS OCULTAS (RESTAURACIÓN EN 1 CLIC) -->
-                <div id="hidden-columns-bar" class="hidden pt-2 border-t border-slate-100 flex flex-wrap items-center gap-1.5">
-                    <span class="text-[11px] font-bold text-slate-500 mr-1 flex items-center gap-1">
-                        <i data-lucide="eye-off" class="w-3.5 h-3.5 text-slate-400"></i>
-                        Columnas ocultas:
-                    </span>
-                    <div id="hidden-columns-chips" class="flex flex-wrap items-center gap-1.5"></div>
-                    <button type="button" onclick="showAllDocumentColumns()"
-                        class="ml-auto text-[11px] font-bold text-blue-700 hover:underline px-2 py-0.5 rounded-lg bg-blue-50">
-                        Mostrar todas
-                    </button>
+                <!-- Barra rápida para restaurar columnas ocultas -->
+                <div id="hidden-columns-bar" class="hidden flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+                    <span class="text-[11px] font-bold text-slate-500 mr-1">Columnas ocultas:</span>
+                    <div id="hidden-columns-chips" class="flex flex-wrap gap-1.5"></div>
                 </div>
 
                 <!-- BARRA DE BÚSQUEDA EXCLUSIVA POR NOMBRE DEL PRODUCTO -->
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start pt-2 border-t border-slate-100">
-                    <div class="lg:col-span-8 relative" id="search-autocomplete-wrapper">
+                <div class="pt-2 border-t border-slate-100">
+                    <div class="relative" id="search-autocomplete-wrapper">
                         <label for="table-search-input" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                            Buscar por nombre del producto (alternativas desplegables)
+                            Buscar por Nombre del Producto (alternativas desplegables)
                         </label>
                         <div class="relative">
                             <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
@@ -179,7 +168,7 @@
                                 oninput="handleSearchInput(this.value)"
                                 onfocus="handleSearchFocus()"
                                 onkeydown="handleSearchKeydown(event)"
-                                placeholder="Ej. Morinzhi, Lingzhi, Cocozhi, Spirulina..."
+                                placeholder="Escribe el nombre del producto (ej. Morinzhi, Lingzhi, Cocozhi, Spirulina)..."
                                 class="w-full pl-10 pr-24 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition-all">
 
                             <div class="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
@@ -191,84 +180,48 @@
                             </div>
                         </div>
 
-                        <!-- DESPLEGABLE FLOTANTE DE ALTERNATIVAS DE BÚSQUEDA -->
+                        <!-- DESPLEGABLE DE ALTERNATIVAS: SOLO NOMBRE COMPLETO Y PV -->
                         <div id="search-suggestions-dropdown"
                             class="hidden absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-xl z-30 overflow-hidden">
                             <div class="px-3.5 py-2 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between text-[11px] text-slate-500 font-semibold">
-                                <span id="suggestions-header-label">Alternativas coincidentes</span>
+                                <span id="suggestions-header-label">Alternativas encontradas</span>
                                 <span class="hidden sm:inline">↑↓ navegar • Enter elegir • Esc cerrar</span>
                             </div>
                             <ul id="search-suggestions-list" class="max-h-72 overflow-y-auto divide-y divide-slate-100 custom-scroll"></ul>
                         </div>
 
-                        <!-- Chip indicador cuando se eligió una alternativa específica -->
+                        <!-- Chip cuando se eligió una alternativa -->
                         <div id="active-suggestion-banner" class="hidden mt-2 flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-800">
                             <div class="flex items-center gap-1.5 truncate">
                                 <i data-lucide="filter" class="w-3.5 h-3.5 text-blue-600 shrink-0"></i>
-                                <span>Alternativa seleccionada: <strong id="active-suggestion-text"></strong></span>
+                                <span>Producto seleccionado: <strong id="active-suggestion-text"></strong></span>
                             </div>
                             <button type="button" onclick="clearSearchFilter()" class="text-[11px] font-bold text-blue-700 hover:underline shrink-0">
                                 Mostrar todos
                             </button>
                         </div>
                     </div>
-
-                    <!-- Selector rápido de columna PV / Puntos para suma -->
-                    <div class="lg:col-span-4">
-                        <label for="pv-column-selector" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                            Columna de Puntos (PV) a sumar
-                        </label>
-                        <div class="flex items-center gap-2">
-                            <select id="pv-column-selector" onchange="handlePvColumnChange(this.value)"
-                                class="w-full py-2.5 px-3 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-blue-600">
-                            </select>
-                            <button type="button" onclick="selectAllVisibleRows()" title="Seleccionar todas las filas visibles"
-                                class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold whitespace-nowrap border border-slate-200">
-                                Sel. Todo
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Barra de filtro por categoría (aparece automáticamente si hay categorías distintas) -->
-                <div id="category-filter-bar" class="hidden pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex items-center gap-2 text-xs">
-                        <span class="font-bold text-slate-600 flex items-center gap-1">
-                            <i data-lucide="tag" class="w-3.5 h-3.5 text-blue-700"></i>
-                            Categoría:
-                        </span>
-                        <select id="category-filter-select" onchange="handleCategoryFilterChange(this.value)"
-                            class="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold text-slate-800 focus:outline-none focus:border-blue-600">
-                            <option value="__ALL__">Todas las categorías</option>
-                        </select>
-                    </div>
-                    <span id="category-filter-count" class="text-[11px] text-slate-500 font-medium"></span>
                 </div>
             </div>
 
-            <!-- GRID PRINCIPAL: TABLA A LA IZQUIERDA Y PANEL DE VISTA PREVIA A LA DERECHA -->
+            <!-- GRID PRINCIPAL: TABLA A LA IZQUIERDA Y VISTA PREVIA A LA DERECHA -->
             <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
 
-                <!-- COLUMNA IZQUIERDA (7 cols): TABLA CON CABECERA AZUL STICKY + PANEL FILAS SELECCIONADAS Y SUMA PV -->
+                <!-- COLUMNA IZQUIERDA (7 cols): TABLA + FILAS SELECCIONADAS Y SUMA PV -->
                 <div class="xl:col-span-7 space-y-4">
 
                     <!-- CONTENEDOR DE TABLA CON CABECERA AZUL FIJA -->
                     <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
                         <div class="max-h-[480px] overflow-auto custom-scroll relative">
                             <table class="w-full text-left border-collapse text-xs sm:text-[13px]">
-                                <thead id="price-table-head" class="sticky-blue-header">
-                                    <!-- Renderizado dinámicamente -->
-                                </thead>
-                                <tbody id="price-table-body" class="divide-y divide-slate-100">
-                                    <!-- Renderizado dinámicamente -->
-                                </tbody>
+                                <thead id="price-table-head" class="sticky-blue-header"></thead>
+                                <tbody id="price-table-body" class="divide-y divide-slate-100"></tbody>
                             </table>
                         </div>
                     </div>
 
-                    <!-- PANEL DE FILAS SELECCIONADAS Y SUMA AUTOMÁTICA DE "PV" DEBAJO -->
-                    <div id="selection-summary-card" class="bg-white rounded-2xl border-2 border-blue-200 p-4 sm:p-5 shadow-sm space-y-3 transition-all">
-                        <!-- Cabecera: Filas seleccionadas -->
+                    <!-- PANEL DE FILAS SELECCIONADAS Y SUMA DE PV DEBAJO -->
+                    <div id="selection-summary-card" class="bg-white rounded-2xl border-2 border-blue-200 p-4 sm:p-5 shadow-sm space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
                             <div class="flex items-center gap-2">
                                 <span class="w-8 h-8 rounded-xl bg-blue-700 text-white flex items-center justify-center font-extrabold text-xs">
@@ -278,7 +231,7 @@
                                     <h3 class="text-sm font-extrabold text-slate-900">
                                         Filas seleccionadas: <span id="selected-rows-count" class="text-blue-700">0</span>
                                     </h3>
-                                    <p class="text-[11px] text-slate-500">Haz clic en cualquier fila de la tabla para seleccionar o quitar</p>
+                                    <p class="text-[11px] text-slate-500">Haz clic en cualquier fila para sumar PV o en "agregar manualmente" para editar el nombre</p>
                                 </div>
                             </div>
 
@@ -296,13 +249,12 @@
                             </div>
                         </div>
 
-                        <!-- BLOQUE DESTACADO DE SUMA DE "PV" DEBAJO DE FILAS SELECCIONADAS -->
+                        <!-- SUMA TOTAL PV DEBAJO DE FILAS SELECCIONADAS -->
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                            <!-- Suma Principal PV -->
                             <div class="sm:col-span-1 bg-gradient-to-br from-blue-700 to-blue-800 text-white rounded-xl p-3.5 shadow-xs flex flex-col justify-between">
                                 <div class="flex items-center justify-between">
                                     <span class="text-[11px] font-bold uppercase tracking-wider text-blue-100">Suma Total PV</span>
-                                    <span class="px-1.5 py-0.5 rounded-md bg-white/15 text-[10px] font-extrabold" id="pv-col-badge">PV</span>
+                                    <span class="px-1.5 py-0.5 rounded-md bg-white/15 text-[10px] font-extrabold">PV</span>
                                 </div>
                                 <div class="mt-1.5 flex items-baseline gap-1.5">
                                     <span id="selected-pv-sum" class="text-2xl sm:text-3xl font-extrabold tracking-tight">0.00</span>
@@ -310,7 +262,6 @@
                                 </div>
                             </div>
 
-                            <!-- Suma Secundaria SV -->
                             <div class="bg-emerald-50/80 border border-emerald-200 rounded-xl p-3.5 flex flex-col justify-between">
                                 <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Suma SV Seleccionado</span>
                                 <div class="mt-1.5 flex items-baseline gap-1.5">
@@ -319,9 +270,8 @@
                                 </div>
                             </div>
 
-                            <!-- Suma Secundaria Importe S/ -->
                             <div class="bg-amber-50/80 border border-amber-200 rounded-xl p-3.5 flex flex-col justify-between">
-                                <span class="text-[11px] font-bold uppercase tracking-wider text-amber-800">Total Importe (S/)</span>
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-amber-800">Total Distribuidor (S/)</span>
                                 <div class="mt-1.5 flex items-baseline gap-1">
                                     <span class="text-xs font-bold text-amber-800">S/</span>
                                     <span id="selected-price-sum" class="text-xl font-extrabold text-amber-950">0.00</span>
@@ -329,7 +279,6 @@
                             </div>
                         </div>
 
-                        <!-- Lista compacta de ítems seleccionados -->
                         <div id="selected-items-pills" class="hidden pt-1 flex flex-wrap gap-1.5 max-h-28 overflow-y-auto custom-scroll"></div>
                     </div>
                 </div>
@@ -342,7 +291,6 @@
                             <span class="text-xs font-extrabold text-slate-900 uppercase tracking-wide">Vista Previa</span>
                         </div>
 
-                        <!-- Selector de modo de vista previa -->
                         <div class="flex items-center gap-1 bg-slate-200/70 p-0.5 rounded-lg text-[11px] font-bold">
                             <button type="button" onclick="setPreviewMode('cards')" id="prev-tab-cards"
                                 class="px-2.5 py-1 rounded-md bg-white text-blue-700 shadow-2xs transition-all">Tarjetas</button>
@@ -355,12 +303,8 @@
                         </div>
                     </div>
 
-                    <!-- Contenedor dinámico de vista previa -->
-                    <div id="preview-content-area" class="p-4 max-h-[450px] overflow-auto custom-scroll bg-slate-50/40">
-                        <!-- Renderizado dinámicamente -->
-                    </div>
+                    <div id="preview-content-area" class="p-4 max-h-[450px] overflow-auto custom-scroll bg-slate-50/40"></div>
 
-                    <!-- Acciones de exportación -->
                     <div class="px-4 py-3 bg-white border-t border-slate-200 flex items-center justify-between gap-2">
                         <span id="preview-footer-info" class="text-[11px] font-medium text-slate-500">Mostrando 51 registros</span>
                         <div class="flex items-center gap-2">
@@ -388,7 +332,7 @@
                 <div>
                     <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Documentos subidos y listas de precios</h2>
                     <p class="text-xs text-slate-500 mt-0.5">
-                        Cada archivo PDF subido se guarda automáticamente con el nombre de referencia extraído de su cabecera, categorías unificadas y columnas reales independientes.
+                        Cada archivo PDF subido se guarda automáticamente con el nombre de referencia extraído de su cabecera y sus columnas personalizadas.
                     </p>
                 </div>
                 <label class="cursor-pointer px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-2xs shrink-0">
@@ -398,59 +342,39 @@
                 </label>
             </div>
 
-            <div id="uploaded-docs-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                <!-- Renderizado dinámicamente -->
-            </div>
+            <div id="uploaded-docs-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
         </section>
+
     </main>
 
     <!-- ===================================================================== -->
-    <!-- MODAL 1: EDITAR / ELIMINAR / REORDENAR COLUMNAS POR DOCUMENTO        -->
+    <!-- MODAL 1: EDITAR Y ELIMINAR COLUMNAS POR DOCUMENTO                     -->
     <!-- ===================================================================== -->
-    <div id="column-manager-modal" class="fixed inset-0 bg-slate-900/55 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div id="column-manager-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[90vh] flex flex-col">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div>
+            <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                <div class="min-w-0">
                     <h3 class="text-base font-extrabold text-slate-900">Editar y Eliminar Columnas</h3>
-                    <p id="column-modal-doc-label" class="text-[11px] text-slate-500 truncate max-w-xs sm:max-w-sm">Documento activo</p>
+                    <p id="column-modal-doc-subtitle" class="text-xs text-slate-500 truncate mt-0.5"></p>
                 </div>
-                <button type="button" onclick="closeColumnModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                <button type="button" onclick="closeColumnModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 shrink-0">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
 
-            <!-- Acciones rápidas de visibilidad de columnas -->
-            <div class="flex flex-wrap items-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 text-[11px]">
-                <button type="button" onclick="applyDxnCompactPreset()"
-                    class="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 font-bold flex items-center gap-1">
-                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-                    <span>Vista estándar (Nombre, Distribuidor, Menudeo, SV, PV)</span>
-                </button>
-                <button type="button" onclick="showAllDocumentColumns(); renderColumnModalList();"
-                    class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 font-bold">
-                    Mostrar todas
-                </button>
-            </div>
-
-            <!-- Formulario para agregar una nueva columna -->
-            <form onsubmit="addCustomColumn(event)" class="flex items-center gap-2">
-                <input type="text" id="new-column-label" placeholder="Nombre de nueva columna (ej. Observación, Stock...)"
-                    class="flex-1 px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:bg-white focus:border-blue-600">
-                <button type="submit" class="px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold flex items-center gap-1 shrink-0">
-                    <i data-lucide="plus" class="w-4 h-4"></i>
-                    <span>Agregar</span>
+            <form onsubmit="addCustomColumn(event)" class="flex gap-2">
+                <input type="text" id="new-column-label" placeholder="Nombre de nueva columna..."
+                    class="flex-1 px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium focus:outline-none focus:bg-white focus:border-blue-600">
+                <button type="submit" class="px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold shrink-0">
+                    + Agregar
                 </button>
             </form>
 
-            <!-- Lista de columnas del documento activo -->
-            <div id="columns-modal-list" class="flex-1 overflow-y-auto space-y-2 pr-1 custom-scroll">
-                <!-- Renderizado dinámicamente -->
-            </div>
+            <div id="columns-modal-list" class="space-y-2 overflow-y-auto custom-scroll flex-1 pr-1"></div>
 
-            <!-- Pie del modal -->
-            <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                <button type="button" onclick="resetDefaultDxnColumns()"
-                    class="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold flex items-center gap-1.5">
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                <button type="button" onclick="resetDefaultColumns()"
+                    class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold flex items-center gap-1.5">
                     <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
                     <span>Restaurar columnas</span>
                 </button>
@@ -465,7 +389,7 @@
     <!-- ===================================================================== -->
     <!-- MODAL 2: AGREGAR NUEVA FILA AL DOCUMENTO ACTIVO                       -->
     <!-- ===================================================================== -->
-    <div id="add-row-modal" class="fixed inset-0 bg-slate-900/55 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div id="add-row-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h3 class="text-base font-extrabold text-slate-900">Agregar Nueva Fila</h3>
@@ -490,11 +414,12 @@
     </div>
 
     <script>
-        // =====================================================================
-        // 1. CATÁLOGO OFICIAL PRECARGADO DXN PERÚ (51 PRODUCTOS ALIMENTOS Y BEBIDAS)
-        // =====================================================================
+        // =========================================================================
+        // 1. CATÁLOGO OFICIAL PRECARGADO DXN PERÚ (51 PRODUCTOS - SIN CATEGORÍA)
+        // =========================================================================
         const DXN_DEFAULT_DOC_ID = 'dxn-peru-2026-09';
         const DXN_DEFAULT_TITLE = 'Lista de precios de Distribuidor Independiente (PERÚ) — Efectivo desde el 1ro de Setiembre del 2026 — Alimentos y Bebidas';
+        const MANUAL_PLACEHOLDER = 'agregar manualmente';
 
         const DXN_DEFAULT_COLUMNS = [
             { key: 'code', label: 'Código de Producto', visible: false },
@@ -557,13 +482,14 @@
             { id: 47, code: 'FB432', name: 'DXN Nutrizhi', unit: 'Bolsa', content: 'Bolsa x 20 paquetes x 30g', distPrice: 135.00, retailPrice: 203.00, sv: 55.50, pv: 9.50 },
             { id: 48, code: 'FB437', name: 'DXN Spirulina Buckwheat Noodle', unit: 'Caja', content: 'Caja x 4 paquetes x 65g', distPrice: 28.00, retailPrice: 42.00, sv: 9.70, pv: 2.10 },
             { id: 49, code: 'FB442', name: 'DXN Chinese Cherry Sparkling Drink', unit: 'Botella', content: 'Botella x 330ml', distPrice: 15.00, retailPrice: 23.00, sv: 5.10, pv: 1.10 },
-            { id: 50, code: 'FB443', name: 'DXN Apple Sparkling Drink', unit: 'Botella', content: 'Botella x 330ml', distPrice: 14.00, retailPrice: 21.00, sv: 4.80, pv: 1.00 }
+            { id: 50, code: 'FB443', name: 'DXN Apple Sparkling Drink', unit: 'Botella', content: 'Botella x 330ml', distPrice: 14.00, retailPrice: 21.00, sv: 4.80, pv: 1.00 },
+            { id: 51, code: 'FB090', name: 'DXN Lingzhi Coffee 3 in 1 Lite', unit: 'Bolsa', content: 'Bolsa x 20 sobres x 21g', distPrice: 74.00, retailPrice: 96.00, sv: 32.90, pv: 4.60 }
         ];
 
-        // =====================================================================
-        // 2. ESTADO GLOBAL Y PERSISTENCIA INDEPENDIENTE POR DOCUMENTO
-        // =====================================================================
-        const STORAGE_KEY = 'hyo_dxn_pdf_documents_v5';
+        // =========================================================================
+        // 2. ESTADO GLOBAL
+        // =========================================================================
+        const STORAGE_KEY = 'hyo_dxn_pdf_documents_v4';
 
         let documents = [];
         let activeDocId = DXN_DEFAULT_DOC_ID;
@@ -572,6 +498,7 @@
         let activeSuggestionIndex = -1;
         let selectedRowIds = new Set();
         let previewMode = 'cards';
+        let editingRowId = null;
 
         function createDefaultDxnDocument() {
             return {
@@ -586,40 +513,14 @@
             };
         }
 
-        function ensureDocumentIntegrity(doc) {
-            if (!Array.isArray(doc.columns) || doc.columns.length === 0) {
-                doc.columns = [
-                    { key: 'name', label: 'Nombre del Producto', visible: true },
-                    { key: 'distPrice', label: 'Precio Distribuidor (Incluido IGV)', visible: true },
-                    { key: 'retailPrice', label: 'Precio Menudeo (Incluido IGV)', visible: true },
-                    { key: 'pv', label: 'PV', visible: true }
-                ];
-            } else {
-                // Eliminar cualquier columna de categoría o descripción heredada
-                doc.columns = doc.columns.filter(c =>
-                    c.key !== 'category' &&
-                    !/categor[íi]a|descripci[óo]n/i.test(c.label) &&
-                    !/desc/i.test(c.key)
-                );
-                if (doc.columns.length === 0) {
-                    doc.columns = [{ key: 'name', label: 'Nombre del Producto', visible: true }];
-                }
-            }
-
-            if (!Array.isArray(doc.rows)) {
-                doc.rows = [];
-            }
-            doc.rows.forEach(r => {
-                if (r && 'category' in r) delete r.category;
-                if (r && 'description' in r) delete r.description;
+        function sanitizeDocumentColumns(doc) {
+            if (!Array.isArray(doc.columns)) return;
+            doc.columns = doc.columns.filter(c => {
+                const lbl = (c.label || '').toLowerCase();
+                return !lbl.includes('categor') && !lbl.includes('descripci') && c.key !== 'category' && c.key !== 'description';
             });
-
-            const hasPvCol = doc.columns.some(c => c.key === doc.pvColumnKey);
-            if (!hasPvCol) {
-                const pvCandidate = doc.columns.find(c => /\bpv\b|punto/i.test(c.label) || c.key === 'pv');
-                doc.pvColumnKey = pvCandidate ? pvCandidate.key : doc.columns[doc.columns.length - 1].key;
-            }
-            return doc;
+            const retailCol = doc.columns.find(c => c.key === 'retailPrice');
+            if (retailCol && doc.isBuiltIn) retailCol.visible = true;
         }
 
         function loadDocumentsFromStorage() {
@@ -628,14 +529,13 @@
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     if (Array.isArray(parsed) && parsed.length > 0) {
-                        documents = parsed.map(ensureDocumentIntegrity);
+                        parsed.forEach(sanitizeDocumentColumns);
+                        documents = parsed;
                         activeDocId = documents[0].id;
                         return;
                     }
                 }
-            } catch (e) {
-                console.warn('Error leyendo localStorage:', e);
-            }
+            } catch (e) {}
             documents = [createDefaultDxnDocument()];
             activeDocId = DXN_DEFAULT_DOC_ID;
             saveDocumentsToStorage();
@@ -644,30 +544,34 @@
         function saveDocumentsToStorage() {
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(documents));
-            } catch (e) {
-                console.warn('Error guardando localStorage:', e);
-            }
+            } catch (e) {}
             updateDocsBadge();
         }
 
         function resetAppCache() {
             localStorage.removeItem(STORAGE_KEY);
-            localStorage.removeItem('hyo_dxn_pdf_documents_v4');
-            localStorage.removeItem('hyo_dxn_pdf_documents_v3');
-            localStorage.removeItem('hyo_dxn_pdf_documents_v2');
             documents = [createDefaultDxnDocument()];
             activeDocId = DXN_DEFAULT_DOC_ID;
             selectedRowIds.clear();
+            editingRowId = null;
             clearSearchFilter();
             saveDocumentsToStorage();
-            refreshActiveView();
-            renderUploadedDocsPage();
-            showToast('Caché limpiada y catálogo oficial restaurado');
+            renderTable();
+            updateSelectionAndPvSummary();
+            renderPreviewPanel();
+            showToast('Catálogo DXN restaurado');
         }
 
         function getActiveDocument() {
-            const found = documents.find(d => d.id === activeDocId) || documents[0];
-            return ensureDocumentIntegrity(found);
+            return documents.find(d => d.id === activeDocId) || documents[0];
+        }
+
+        function getNameColumnKey(doc) {
+            const nameCol = doc.columns.find(c =>
+                c.key === 'name' ||
+                (c.label && c.label.toLowerCase().includes('nombre'))
+            );
+            return nameCol ? nameCol.key : (doc.columns[0]?.key || 'name');
         }
 
         function updateDocsBadge() {
@@ -675,100 +579,35 @@
             if (badge) badge.textContent = documents.length;
         }
 
-        // =====================================================================
+        // =========================================================================
         // 3. NAVEGACIÓN ENTRE PÁGINAS
-        // =====================================================================
+        // =========================================================================
         function navigateToPage(page) {
-            const pages = ['main', 'docs'];
-            pages.forEach(p => {
+            ['main', 'docs'].forEach(p => {
                 const sec = document.getElementById(`page-${p}`);
                 const btn = document.getElementById(`nav-btn-${p}`);
                 if (p === page) {
                     sec?.classList.remove('hidden');
-                    if (btn) {
-                        btn.className = 'px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all bg-white text-blue-700 shadow-2xs';
-                    }
+                    if (btn) btn.className = 'px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all bg-white text-blue-700 shadow-2xs';
                 } else {
                     sec?.classList.add('hidden');
-                    if (btn) {
-                        btn.className = 'px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-600 hover:text-slate-900';
-                    }
+                    if (btn) btn.className = 'px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-600 hover:text-slate-900';
                 }
             });
 
-            if (page === 'docs') {
-                renderUploadedDocsPage();
-            } else {
-                refreshActiveView();
-            }
+            if (page === 'docs') renderUploadedDocsPage();
             lucide.createIcons();
         }
 
-        function refreshActiveView() {
-            renderHiddenColumnsBar();
-            renderPvColumnSelector();
-            renderTable();
-            updateSelectionAndPvSummary();
-            renderPreviewPanel();
-            lucide.createIcons();
-        }
-
-        // =====================================================================
-        // 4. BARRA DE COLUMNAS OCULTAS Y BÚSQUEDA EXCLUSIVA POR NOMBRE
-        // =====================================================================
+        // =========================================================================
+        // 4. BÚSQUEDA EXCLUSIVA POR NOMBRE DEL PRODUCTO (ALTERNATIVAS: NOMBRE + PV)
+        // =========================================================================
         function escapeHtml(str) {
             return String(str ?? '')
                 .replace(/&/g, '&amp;')
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;');
-        }
-
-        function renderHiddenColumnsBar() {
-            const doc = getActiveDocument();
-            const bar = document.getElementById('hidden-columns-bar');
-            const chips = document.getElementById('hidden-columns-chips');
-            if (!bar || !chips) return;
-
-            const hiddenCols = doc.columns
-                .map((col, idx) => ({ col, idx }))
-                .filter(item => !item.col.visible);
-
-            if (hiddenCols.length === 0) {
-                bar.classList.add('hidden');
-                return;
-            }
-
-            bar.classList.remove('hidden');
-            chips.innerHTML = hiddenCols.map(({ col, idx }) => `
-                <button type="button" onclick="toggleColumnVisibility(${idx}, true)"
-                    title="Volver a mostrar columna ${escapeHtml(col.label)}"
-                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 hover:border-blue-300 text-[11px] font-semibold transition-colors">
-                    <i data-lucide="plus" class="w-3 h-3"></i>
-                    <span>${escapeHtml(col.label)}</span>
-                </button>
-            `).join('');
-        }
-
-        function showAllDocumentColumns() {
-            const doc = getActiveDocument();
-            doc.columns.forEach(c => { c.visible = true; });
-            saveDocumentsToStorage();
-            refreshActiveView();
-            showToast('Todas las columnas visibles');
-        }
-
-        function applyDxnCompactPreset() {
-            const doc = getActiveDocument();
-            doc.columns.forEach(col => {
-                const isCompact = ['name', 'distPrice', 'retailPrice', 'sv', 'pv'].includes(col.key) ||
-                    /nombre|distribuidor|menudeo|\bsv\b|\bpv\b/i.test(col.label);
-                col.visible = isCompact;
-            });
-            saveDocumentsToStorage();
-            renderColumnModalList();
-            refreshActiveView();
-            showToast('Vista estándar aplicada (incluye Precio Menudeo)');
         }
 
         function highlightQueryMatch(text, query) {
@@ -779,28 +618,13 @@
             return safeText.replace(regex, '<mark class="bg-amber-200 text-slate-900 font-extrabold px-0.5 rounded">$1</mark>');
         }
 
-        function getProductNameColumnKey(doc) {
-            if (doc.columns.some(c => c.key === 'name')) return 'name';
-            const byLabel = doc.columns.find(c => /nombre|producto/i.test(c.label));
-            return byLabel ? byLabel.key : (doc.columns[0]?.key || 'name');
-        }
-
-        function getRowProductName(doc, row) {
-            const nameKey = getProductNameColumnKey(doc);
-            if (row[nameKey] !== undefined && row[nameKey] !== null && String(row[nameKey]).trim() !== '') {
-                return String(row[nameKey]).trim();
-            }
-            if (row.name) return String(row.name).trim();
-            return `Fila #${row.id}`;
-        }
-
         function getMatchingRowsForQuery(doc, query) {
             const q = (query || '').trim().toLowerCase();
             if (!q) return doc.rows;
-            const nameKey = getProductNameColumnKey(doc);
+            const nameKey = getNameColumnKey(doc);
             return doc.rows.filter(row => {
-                const nameVal = row[nameKey] ?? row.name ?? '';
-                return String(nameVal).toLowerCase().includes(q);
+                const val = row[nameKey];
+                return val !== undefined && val !== null && String(val).toLowerCase().includes(q);
             });
         }
 
@@ -816,7 +640,6 @@
             searchQuery = val;
             selectedSuggestionFilterRowId = null;
             activeSuggestionIndex = -1;
-
             document.getElementById('active-suggestion-banner')?.classList.add('hidden');
 
             const clearBtn = document.getElementById('clear-search-btn');
@@ -850,6 +673,8 @@
             }
 
             const doc = getActiveDocument();
+            const nameKey = getNameColumnKey(doc);
+            const pvKey = doc.pvColumnKey || 'pv';
             const matches = getMatchingRowsForQuery(doc, q);
 
             if (matchPill) {
@@ -859,27 +684,27 @@
 
             if (headerLabel) {
                 headerLabel.textContent = matches.length === 1
-                    ? '1 alternativa en Nombre del Producto'
-                    : `${matches.length} alternativas en Nombre del Producto para "${q}"`;
+                    ? '1 producto encontrado'
+                    : `${matches.length} productos encontrados para "${q}"`;
             }
 
             if (matches.length === 0) {
                 list.innerHTML = `
                     <li class="px-4 py-4 text-xs text-slate-500 text-center">
-                        No se encontraron productos con "<strong class="text-slate-800">${escapeHtml(q)}</strong>"
+                        No se encontraron productos para "<strong class="text-slate-800">${escapeHtml(q)}</strong>"
                     </li>
                 `;
                 dropdown.classList.remove('hidden');
                 return;
             }
 
-            const pvKey = doc.pvColumnKey || 'pv';
-            const topMatches = matches.slice(0, 12);
+            const topMatches = matches.slice(0, 15);
 
+            // Solo nombre completo y PV en cada alternativa
             list.innerHTML = topMatches.map((row, idx) => {
                 const isSelected = selectedRowIds.has(row.id);
                 const isHighlighted = idx === activeSuggestionIndex;
-                const primaryName = getRowProductName(doc, row);
+                const fullName = row[nameKey] || MANUAL_PLACEHOLDER;
                 const pvVal = row[pvKey] !== undefined ? `${parseNumericCell(row[pvKey]).toFixed(2)} PV` : '0.00 PV';
 
                 return `
@@ -888,8 +713,8 @@
                             isHighlighted ? 'bg-blue-50' : 'hover:bg-slate-50'
                         }">
                         <div onclick="chooseSearchSuggestion(${row.id})" class="min-w-0 flex-1 flex items-center justify-between gap-2">
-                            <p class="text-xs font-bold text-slate-900 leading-snug break-words">
-                                ${highlightQueryMatch(primaryName, q)}
+                            <p class="text-xs font-bold text-slate-900 break-words leading-snug">
+                                ${highlightQueryMatch(fullName, q)}
                             </p>
                             <span class="px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 text-[11px] font-extrabold shrink-0">
                                 ${pvVal}
@@ -903,7 +728,7 @@
                                     : 'bg-blue-50 hover:bg-blue-700 text-blue-700 hover:text-white border border-blue-200'
                             }">
                             <i data-lucide="${isSelected ? 'check' : 'plus'}" class="w-3.5 h-3.5"></i>
-                            <span>${isSelected ? 'Seleccionado' : 'Sumar PV'}</span>
+                            <span>${isSelected ? 'Listo' : 'Sumar'}</span>
                         </button>
                     </li>
                 `;
@@ -930,13 +755,11 @@
                 activeSuggestionIndex = activeSuggestionIndex <= 0 ? items.length - 1 : activeSuggestionIndex - 1;
                 renderSearchSuggestionsDropdown();
                 items[activeSuggestionIndex]?.scrollIntoView({ block: 'nearest' });
-            } else if (event.key === 'Enter') {
-                if (activeSuggestionIndex >= 0) {
-                    event.preventDefault();
-                    const matches = getMatchingRowsForQuery(getActiveDocument(), searchQuery.trim()).slice(0, 12);
-                    const chosen = matches[activeSuggestionIndex];
-                    if (chosen) chooseSearchSuggestion(chosen.id);
-                }
+            } else if (event.key === 'Enter' && activeSuggestionIndex >= 0) {
+                event.preventDefault();
+                const matches = getMatchingRowsForQuery(getActiveDocument(), searchQuery.trim()).slice(0, 15);
+                const chosen = matches[activeSuggestionIndex];
+                if (chosen) chooseSearchSuggestion(chosen.id);
             } else if (event.key === 'Escape') {
                 dropdown.classList.add('hidden');
             }
@@ -947,7 +770,8 @@
             const row = doc.rows.find(r => r.id === rowId);
             if (!row) return;
 
-            const label = getRowProductName(doc, row);
+            const nameKey = getNameColumnKey(doc);
+            const label = row[nameKey] || MANUAL_PLACEHOLDER;
             selectedSuggestionFilterRowId = rowId;
             searchQuery = label;
             document.getElementById('table-search-input').value = label;
@@ -995,9 +819,9 @@
             }
         });
 
-        // =====================================================================
-        // 5. RENDERIZADO DE TABLA CON CABECERA AZUL STICKY Y SELECCIÓN DE FILAS
-        // =====================================================================
+        // =========================================================================
+        // 5. RENDERIZADO DE TABLA, EDICIÓN INLINE DE NOMBRE Y OCULTAR COLUMNAS
+        // =========================================================================
         function parseNumericCell(val) {
             if (typeof val === 'number') return isNaN(val) ? 0 : val;
             if (val === null || val === undefined) return 0;
@@ -1009,53 +833,102 @@
         function formatCellDisplay(colKey, val) {
             if (val === null || val === undefined || val === '') return '—';
             if (colKey === 'distPrice' || colKey === 'retailPrice') {
-                const n = parseNumericCell(val);
-                return `S/ ${n.toFixed(2)}`;
+                return `S/ ${parseNumericCell(val).toFixed(2)}`;
             }
             if (colKey === 'sv' || colKey === 'pv') {
-                const n = parseNumericCell(val);
-                return n.toFixed(2);
+                return parseNumericCell(val).toFixed(2);
             }
             return escapeHtml(val);
         }
 
-        function renderPvColumnSelector() {
+        function renderHiddenColumnsBar() {
             const doc = getActiveDocument();
-            const select = document.getElementById('pv-column-selector');
-            if (!select) return;
+            const hiddenCols = doc.columns.filter(c => !c.visible);
+            const bar = document.getElementById('hidden-columns-bar');
+            const chips = document.getElementById('hidden-columns-chips');
+            if (!bar || !chips) return;
 
-            select.innerHTML = doc.columns.map(col => `
-                <option value="${col.key}" ${doc.pvColumnKey === col.key ? 'selected' : ''}>
-                    ${escapeHtml(col.label)}
-                </option>
+            if (hiddenCols.length === 0) {
+                bar.classList.add('hidden');
+                return;
+            }
+
+            bar.classList.remove('hidden');
+            chips.innerHTML = hiddenCols.map(col => `
+                <button type="button" onclick="quickRestoreColumn('${col.key}')"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 text-[11px] font-bold transition-colors">
+                    <i data-lucide="plus" class="w-3 h-3"></i>
+                    <span>${escapeHtml(col.label)}</span>
+                </button>
             `).join('');
-
-            const badge = document.getElementById('pv-col-badge');
-            const activeCol = doc.columns.find(c => c.key === doc.pvColumnKey);
-            if (badge) badge.textContent = activeCol ? activeCol.label : 'PV';
+            lucide.createIcons();
         }
 
-        function handlePvColumnChange(colKey) {
+        function quickHideColumn(event, colKey) {
+            event.stopPropagation();
             const doc = getActiveDocument();
-            doc.pvColumnKey = colKey;
+            const visibleCount = doc.columns.filter(c => c.visible).length;
+            if (visibleCount <= 1) {
+                showToast('Debe quedar al menos 1 columna visible');
+                return;
+            }
+            const col = doc.columns.find(c => c.key === colKey);
+            if (!col) return;
+            col.visible = false;
             saveDocumentsToStorage();
-            renderPvColumnSelector();
-            updateSelectionAndPvSummary();
             renderTable();
+            renderPreviewPanel();
+            showToast(`Columna "${col.label}" ocultada`);
         }
 
-        function isNumericColumn(doc, col) {
-            if (['distPrice', 'retailPrice', 'sv', 'pv'].includes(col.key) || col.key === doc.pvColumnKey) {
-                return true;
+        function quickRestoreColumn(colKey) {
+            const doc = getActiveDocument();
+            const col = doc.columns.find(c => c.key === colKey);
+            if (!col) return;
+            col.visible = true;
+            saveDocumentsToStorage();
+            renderTable();
+            renderPreviewPanel();
+            showToast(`Columna "${col.label}" restaurada`);
+        }
+
+        function startInlineEditName(event, rowId) {
+            event.stopPropagation();
+            editingRowId = rowId;
+            renderTable();
+            setTimeout(() => {
+                const input = document.getElementById(`inline-name-input-${rowId}`);
+                if (input) {
+                    input.focus();
+                    input.select();
+                }
+            }, 20);
+        }
+
+        function saveInlineEditName(rowId, newValue) {
+            const doc = getActiveDocument();
+            const row = doc.rows.find(r => r.id === rowId);
+            const nameKey = getNameColumnKey(doc);
+            if (row) {
+                const cleaned = (newValue || '').trim();
+                row[nameKey] = cleaned.length > 0 ? cleaned : MANUAL_PLACEHOLDER;
+                saveDocumentsToStorage();
             }
-            if (/precio|importe|total|monto|\bsv\b|\bpv\b|s\//i.test(col.label)) {
-                return true;
+            editingRowId = null;
+            renderTable();
+            updateSelectionAndPvSummary();
+            renderPreviewPanel();
+            showToast('Nombre actualizado');
+        }
+
+        function handleInlineNameKeydown(event, rowId) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                saveInlineEditName(rowId, event.target.value);
+            } else if (event.key === 'Escape') {
+                editingRowId = null;
+                renderTable();
             }
-            const sample = doc.rows.slice(0, 10).map(r => r[col.key]).filter(v => v !== undefined && v !== null && v !== '');
-            if (sample.length > 0 && sample.every(v => typeof v === 'number' || /^\s*(S\/)?\s*\d+([.,]\d+)?\s*$/.test(String(v)))) {
-                return true;
-            }
-            return false;
         }
 
         function renderTable() {
@@ -1065,11 +938,12 @@
             if (!thead || !tbody) return;
 
             const visibleCols = doc.columns.filter(c => c.visible);
-            const nameKey = getProductNameColumnKey(doc);
+            const nameKey = getNameColumnKey(doc);
             const rows = getFilteredTableRows();
 
             document.getElementById('active-doc-title').textContent = doc.title;
-            document.getElementById('active-doc-meta').textContent = `${doc.rows.length} filas • ${visibleCols.length} de ${doc.columns.length} columnas visibles`;
+            document.getElementById('active-doc-meta').textContent = `${doc.rows.length} productos • ${visibleCols.length} columnas visibles`;
+            renderHiddenColumnsBar();
 
             thead.innerHTML = `
                 <tr>
@@ -1080,16 +954,14 @@
                     </th>
                     <th class="py-3 px-2 w-10 text-center text-[11px] font-bold uppercase tracking-wider">#</th>
                     ${visibleCols.map(col => {
-                        const realIdx = doc.columns.findIndex(c => c.key === col.key);
-                        const isNum = isNumericColumn(doc, col);
+                        const isNumeric = ['distPrice', 'retailPrice', 'sv', 'pv'].includes(col.key) || col.key === doc.pvColumnKey;
                         return `
-                            <th class="py-3 px-3 text-[11px] font-extrabold uppercase tracking-wider whitespace-nowrap ${isNum ? 'text-right' : 'text-left'}">
-                                <div class="inline-flex items-center gap-1.5 ${isNum ? 'flex-row-reverse' : ''}">
+                            <th class="py-3 px-3 text-[11px] font-extrabold uppercase tracking-wider whitespace-nowrap ${isNumeric ? 'text-right' : 'text-left'}">
+                                <div class="inline-flex items-center gap-1.5 ${isNumeric ? 'justify-end' : 'justify-start'}">
                                     <span>${escapeHtml(col.label)}</span>
-                                    <button type="button" onclick="quickHideColumnFromHeader(event, ${realIdx})"
-                                        title="Ocultar columna ${escapeHtml(col.label)}"
-                                        class="w-4 h-4 rounded-full bg-white/15 hover:bg-rose-500 text-white flex items-center justify-center transition-colors">
-                                        <i data-lucide="x" class="w-3 h-3"></i>
+                                    <button type="button" onclick="quickHideColumn(event, '${col.key}')" title="Quitar columna ${escapeHtml(col.label)}"
+                                        class="w-4 h-4 rounded-full bg-white/15 hover:bg-rose-500 text-white flex items-center justify-center text-[10px] leading-none transition-colors">
+                                        ×
                                     </button>
                                 </div>
                             </th>
@@ -1102,14 +974,13 @@
                 tbody.innerHTML = `
                     <tr>
                         <td colspan="${visibleCols.length + 2}" class="py-10 px-4 text-center text-slate-500">
-                            <p class="text-sm font-bold text-slate-700">No hay filas que coincidan con tu búsqueda</p>
+                            <p class="text-sm font-bold text-slate-700">No hay productos que coincidan con tu búsqueda</p>
                             <button type="button" onclick="clearSearchFilter()" class="mt-2 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 text-xs font-bold">
-                                Mostrar todas las filas
+                                Mostrar todos los productos
                             </button>
                         </td>
                     </tr>
                 `;
-                lucide.createIcons();
                 return;
             }
 
@@ -1129,22 +1000,66 @@
                         </td>
                         <td class="py-2.5 px-2 text-center text-[11px] font-mono text-slate-400">${idx + 1}</td>
                         ${visibleCols.map(col => {
-                            const isNum = isNumericColumn(doc, col);
+                            const isNumeric = ['distPrice', 'retailPrice', 'sv', 'pv'].includes(col.key) || col.key === doc.pvColumnKey;
                             const isPvCol = col.key === doc.pvColumnKey;
                             const isNameCol = col.key === nameKey;
                             const rawVal = row[col.key];
-                            const formatted = formatCellDisplay(col.key, rawVal);
-                            const displayHtml = (isNameCol && searchQuery.trim())
-                                ? highlightQueryMatch(rawVal ?? '—', searchQuery.trim())
-                                : formatted;
 
+                            if (isNameCol && editingRowId === row.id) {
+                                const currentText = rawVal === MANUAL_PLACEHOLDER ? '' : (rawVal ?? '');
+                                return `
+                                    <td class="py-1.5 px-2 text-left" onclick="event.stopPropagation()">
+                                        <div class="flex items-center gap-1">
+                                            <input type="text" id="inline-name-input-${row.id}"
+                                                value="${escapeHtml(currentText)}"
+                                                placeholder="Escribe el nombre del producto..."
+                                                onkeydown="handleInlineNameKeydown(event, ${row.id})"
+                                                onblur="saveInlineEditName(${row.id}, this.value)"
+                                                class="w-full min-w-[180px] px-2.5 py-1.5 bg-white border-2 border-blue-600 rounded-lg text-xs font-bold text-slate-900 focus:outline-none">
+                                        </div>
+                                    </td>
+                                `;
+                            }
+
+                            if (isNameCol) {
+                                const isManual = !rawVal || String(rawVal).trim().toLowerCase() === MANUAL_PLACEHOLDER;
+                                if (isManual) {
+                                    return `
+                                        <td class="py-2.5 px-3 text-left">
+                                            <button type="button" onclick="startInlineEditName(event, ${row.id})"
+                                                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-dashed border-amber-400 text-xs font-bold transition-colors">
+                                                <i data-lucide="pencil" class="w-3 h-3"></i>
+                                                <span>${MANUAL_PLACEHOLDER}</span>
+                                            </button>
+                                        </td>
+                                    `;
+                                }
+
+                                const highlighted = searchQuery.trim()
+                                    ? highlightQueryMatch(rawVal, searchQuery.trim())
+                                    : escapeHtml(rawVal);
+
+                                return `
+                                    <td class="py-2.5 px-3 text-left text-slate-800 group">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span>${highlighted}</span>
+                                            <button type="button" onclick="startInlineEditName(event, ${row.id})" title="Editar nombre"
+                                                class="opacity-0 group-hover:opacity-100 p-1 rounded text-slate-400 hover:text-blue-700 hover:bg-blue-50 transition-opacity">
+                                                <i data-lucide="pencil" class="w-3 h-3"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                `;
+                            }
+
+                            const formatted = formatCellDisplay(col.key, rawVal);
                             return `
-                                <td class="py-2.5 px-3 ${isNum ? 'text-right tabular-nums' : 'text-left'} ${
+                                <td class="py-2.5 px-3 ${isNumeric ? 'text-right tabular-nums whitespace-nowrap' : 'text-left'} ${
                                     isPvCol
                                         ? (isSelected ? 'font-extrabold text-blue-800 bg-amber-200/50' : 'font-extrabold text-blue-700')
                                         : 'text-slate-800'
                                 }">
-                                    ${displayHtml}
+                                    ${formatted}
                                 </td>
                             `;
                         }).join('')}
@@ -1155,24 +1070,7 @@
             const allVisibleSelected = rows.length > 0 && rows.every(r => selectedRowIds.has(r.id));
             const masterCb = document.getElementById('select-all-checkbox');
             if (masterCb) masterCb.checked = allVisibleSelected;
-
             lucide.createIcons();
-        }
-
-        function quickHideColumnFromHeader(event, idx) {
-            event.stopPropagation();
-            const doc = getActiveDocument();
-            const visibleCount = doc.columns.filter(c => c.visible).length;
-            if (visibleCount <= 1) {
-                showToast('Debe quedar al menos una columna visible');
-                return;
-            }
-            const col = doc.columns[idx];
-            if (!col) return;
-            col.visible = false;
-            saveDocumentsToStorage();
-            refreshActiveView();
-            showToast(`Columna "${col.label}" ocultada`);
         }
 
         function toggleRowSelection(rowId) {
@@ -1198,15 +1096,6 @@
             renderPreviewPanel();
         }
 
-        function selectAllVisibleRows() {
-            const visibleRows = getFilteredTableRows();
-            visibleRows.forEach(r => selectedRowIds.add(r.id));
-            renderTable();
-            updateSelectionAndPvSummary();
-            renderPreviewPanel();
-            showToast(`${visibleRows.length} filas seleccionadas`);
-        }
-
         function clearRowSelection() {
             selectedRowIds.clear();
             renderTable();
@@ -1215,26 +1104,13 @@
             showToast('Selección limpiada');
         }
 
-        // =====================================================================
-        // 6. CÁLCULO Y VISUALIZACIÓN DE SUMA "PV" DEBAJO DE FILAS SELECCIONADAS
-        // =====================================================================
-        function findSvColumnKey(doc) {
-            if (doc.rows.some(r => r.sv !== undefined)) return 'sv';
-            const found = doc.columns.find(c => /\bsv\b/i.test(c.label) || /\bsv\b/i.test(c.key));
-            return found ? found.key : null;
-        }
-
-        function findPriceColumnKey(doc) {
-            if (doc.rows.some(r => r.distPrice !== undefined)) return 'distPrice';
-            const found = doc.columns.find(c => /distribuidor|precio|importe|total|s\//i.test(c.label) || /price/i.test(c.key));
-            return found ? found.key : null;
-        }
-
+        // =========================================================================
+        // 6. SUMA AUTOMÁTICA DE PV DEBAJO DE FILAS SELECCIONADAS
+        // =========================================================================
         function updateSelectionAndPvSummary() {
             const doc = getActiveDocument();
             const pvKey = doc.pvColumnKey || 'pv';
-            const svKey = findSvColumnKey(doc);
-            const priceKey = findPriceColumnKey(doc);
+            const nameKey = getNameColumnKey(doc);
 
             const selectedRows = doc.rows.filter(r => selectedRowIds.has(r.id));
             const count = selectedRows.length;
@@ -1245,8 +1121,8 @@
 
             selectedRows.forEach(row => {
                 totalPv += parseNumericCell(row[pvKey]);
-                if (svKey) totalSv += parseNumericCell(row[svKey]);
-                if (priceKey) totalPrice += parseNumericCell(row[priceKey]);
+                totalSv += parseNumericCell(row.sv);
+                totalPrice += parseNumericCell(row.distPrice);
             });
 
             document.getElementById('selected-rows-count').textContent = count;
@@ -1267,7 +1143,7 @@
                 } else {
                     pillsWrap.classList.remove('hidden');
                     pillsWrap.innerHTML = selectedRows.map(r => {
-                        const label = getRowProductName(doc, r);
+                        const label = r[nameKey] || MANUAL_PLACEHOLDER;
                         const pvVal = parseNumericCell(r[pvKey]).toFixed(2);
                         return `
                             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-semibold text-slate-800">
@@ -1287,8 +1163,7 @@
         function copySelectedSummary() {
             const doc = getActiveDocument();
             const pvKey = doc.pvColumnKey || 'pv';
-            const svKey = findSvColumnKey(doc);
-            const priceKey = findPriceColumnKey(doc);
+            const nameKey = getNameColumnKey(doc);
             const selectedRows = doc.rows.filter(r => selectedRowIds.has(r.id));
             if (selectedRows.length === 0) return;
 
@@ -1297,14 +1172,14 @@
             let totalPrice = 0;
 
             const lines = selectedRows.map((r, i) => {
-                const name = getRowProductName(doc, r);
+                const name = r[nameKey] || MANUAL_PLACEHOLDER;
                 const pv = parseNumericCell(r[pvKey]);
-                const sv = svKey ? parseNumericCell(r[svKey]) : 0;
-                const price = priceKey ? parseNumericCell(r[priceKey]) : 0;
+                const sv = parseNumericCell(r.sv);
+                const price = parseNumericCell(r.distPrice);
                 totalPv += pv;
                 totalSv += sv;
                 totalPrice += price;
-                return `${i + 1}. ${name} | S/ ${price.toFixed(2)} | SV ${sv.toFixed(2)} | PV ${pv.toFixed(2)}`;
+                return `${i + 1}. ${name} | Dist. S/ ${price.toFixed(2)} | SV ${sv.toFixed(2)} | PV ${pv.toFixed(2)}`;
             });
 
             const summaryText = [
@@ -1315,21 +1190,23 @@
                 `----------------------------------------`,
                 `SUMA TOTAL PV: ${totalPv.toFixed(2)} PV`,
                 `SUMA TOTAL SV: ${totalSv.toFixed(2)} SV`,
-                `TOTAL IMPORTE: S/ ${totalPrice.toFixed(2)}`
+                `TOTAL DISTRIBUIDOR: S/ ${totalPrice.toFixed(2)}`
             ].join('\n');
 
-            const ta = document.createElement('textarea');
-            ta.value = summaryText;
-            document.body.appendChild(ta);
-            ta.select();
-            document.execCommand('copy');
-            document.body.removeChild(ta);
+            navigator.clipboard?.writeText(summaryText).catch(() => {
+                const ta = document.createElement('textarea');
+                ta.value = summaryText;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+            });
             showToast('Resumen y suma de PV copiados');
         }
 
-        // =====================================================================
+        // =========================================================================
         // 7. PANEL DE VISTA PREVIA Y EXPORTACIÓN (CSV / JSON)
-        // =====================================================================
+        // =========================================================================
         function setPreviewMode(mode) {
             previewMode = mode;
             ['cards', 'doc', 'json', 'csv'].forEach(m => {
@@ -1349,7 +1226,7 @@
             if (!container) return;
 
             const visibleCols = doc.columns.filter(c => c.visible);
-            const nameKey = getProductNameColumnKey(doc);
+            const nameKey = getNameColumnKey(doc);
             const rowsToPreview = selectedRowIds.size > 0
                 ? doc.rows.filter(r => selectedRowIds.has(r.id))
                 : getFilteredTableRows();
@@ -1357,7 +1234,7 @@
             if (footer) {
                 footer.textContent = selectedRowIds.size > 0
                     ? `Vista previa de ${rowsToPreview.length} fila(s) seleccionada(s)`
-                    : `Mostrando ${rowsToPreview.length} registro(s)`;
+                    : `Mostrando ${rowsToPreview.length} producto(s)`;
             }
 
             if (previewMode === 'cards') {
@@ -1367,16 +1244,15 @@
                 }
                 container.innerHTML = `
                     <div class="space-y-2.5">
-                        ${rowsToPreview.slice(0, 35).map(row => {
+                        ${rowsToPreview.slice(0, 30).map(row => {
                             const isSel = selectedRowIds.has(row.id);
-                            const titleText = getRowProductName(doc, row);
                             return `
                                 <div onclick="toggleRowSelection(${row.id})"
                                     class="cursor-pointer p-3 rounded-xl border transition-all ${
                                         isSel ? 'bg-amber-50 border-amber-400 shadow-2xs' : 'bg-white border-slate-200 hover:border-blue-300'
                                     }">
                                     <div class="flex items-start justify-between gap-2">
-                                        <p class="text-xs font-extrabold text-slate-900">${escapeHtml(titleText)}</p>
+                                        <p class="text-xs font-extrabold text-slate-900">${escapeHtml(row[nameKey] || MANUAL_PLACEHOLDER)}</p>
                                         ${row[doc.pvColumnKey] !== undefined ? `
                                             <span class="px-2 py-0.5 rounded-md bg-blue-700 text-white text-[11px] font-extrabold shrink-0">
                                                 ${parseNumericCell(row[doc.pvColumnKey]).toFixed(2)} PV
@@ -1404,17 +1280,14 @@
                             <h4 class="font-extrabold text-slate-900 text-xs mt-0.5">${escapeHtml(doc.title)}</h4>
                         </div>
                         <div class="divide-y divide-slate-100">
-                            ${rowsToPreview.slice(0, 40).map((r, i) => {
-                                const label = getRowProductName(doc, r);
-                                const pricePart = r.distPrice !== undefined ? `S/${parseNumericCell(r.distPrice).toFixed(2)} • ` : '';
-                                const pvPart = `${parseNumericCell(r[doc.pvColumnKey]).toFixed(2)} PV`;
-                                return `
-                                    <div class="py-1.5 flex items-center justify-between gap-2">
-                                        <span class="text-slate-700 truncate">${i + 1}. ${escapeHtml(label)}</span>
-                                        <span class="font-mono font-bold text-slate-900 shrink-0">${pricePart}${pvPart}</span>
-                                    </div>
-                                `;
-                            }).join('')}
+                            ${rowsToPreview.slice(0, 35).map((r, i) => `
+                                <div class="py-1.5 flex items-center justify-between gap-2">
+                                    <span class="text-slate-700 truncate">${i + 1}. ${escapeHtml(r[nameKey] || MANUAL_PLACEHOLDER)}</span>
+                                    <span class="font-mono font-bold text-slate-900 shrink-0">
+                                        ${r.distPrice !== undefined ? `S/${Number(r.distPrice).toFixed(2)} • ` : ''}${parseNumericCell(r[doc.pvColumnKey]).toFixed(2)} PV
+                                    </span>
+                                </div>
+                            `).join('')}
                         </div>
                     </div>
                 `;
@@ -1476,21 +1349,13 @@
             URL.revokeObjectURL(url);
         }
 
-        // =====================================================================
-        // 8. MODAL DE EDICIÓN DE COLUMNAS INDEPENDIENTE POR DOCUMENTO
-        // =====================================================================
-        function syncPvColumnAfterChange(doc) {
-            if (!doc.columns.some(c => c.key === doc.pvColumnKey)) {
-                const pvCandidate = doc.columns.find(c => /\bpv\b|punto/i.test(c.label) || c.key === 'pv');
-                doc.pvColumnKey = pvCandidate ? pvCandidate.key : (doc.columns[0]?.key || 'pv');
-            }
-        }
-
+        // =========================================================================
+        // 8. MODAL DE EDICIÓN DE COLUMNAS POR DOCUMENTO
+        // =========================================================================
         function openColumnModal() {
             const doc = getActiveDocument();
-            const modalDocLabel = document.getElementById('column-modal-doc-label');
-            if (modalDocLabel) modalDocLabel.textContent = doc.title;
-
+            const sub = document.getElementById('column-modal-doc-subtitle');
+            if (sub) sub.textContent = doc.title;
             renderColumnModalList();
             const modal = document.getElementById('column-manager-modal');
             modal.classList.remove('hidden');
@@ -1502,7 +1367,9 @@
             const modal = document.getElementById('column-manager-modal');
             modal.classList.add('hidden');
             modal.classList.remove('flex');
-            refreshActiveView();
+            renderTable();
+            updateSelectionAndPvSummary();
+            renderPreviewPanel();
         }
 
         function renderColumnModalList() {
@@ -1531,8 +1398,7 @@
                             <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i>
                         </button>
                         <button type="button" onclick="deleteDocumentColumn(${idx})"
-                            title="Eliminar columna"
-                            class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200">
+                            class="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100">
                             <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                         </button>
                     </div>
@@ -1546,17 +1412,14 @@
             if (!doc.columns[idx]) return;
             doc.columns[idx].visible = visible;
             saveDocumentsToStorage();
-            refreshActiveView();
         }
 
         function renameDocumentColumn(idx, newLabel) {
             const trimmed = newLabel.trim();
             if (!trimmed) return;
             const doc = getActiveDocument();
-            if (!doc.columns[idx]) return;
             doc.columns[idx].label = trimmed;
             saveDocumentsToStorage();
-            refreshActiveView();
         }
 
         function moveDocumentColumn(idx, direction) {
@@ -1568,22 +1431,18 @@
             doc.columns[targetIdx] = temp;
             saveDocumentsToStorage();
             renderColumnModalList();
-            refreshActiveView();
         }
 
         function deleteDocumentColumn(idx) {
             const doc = getActiveDocument();
-            if (!doc.columns[idx]) return;
             if (doc.columns.length <= 1) {
                 showToast('Debe quedar al menos una columna');
                 return;
             }
-            const removed = doc.columns.splice(idx, 1)[0];
-            syncPvColumnAfterChange(doc);
+            doc.columns.splice(idx, 1);
             saveDocumentsToStorage();
             renderColumnModalList();
-            refreshActiveView();
-            showToast(`Columna "${removed.label}" eliminada`);
+            showToast('Columna eliminada');
         }
 
         function addCustomColumn(e) {
@@ -1593,35 +1452,28 @@
             if (!label) return;
 
             const doc = getActiveDocument();
-            const key = 'col_' + Date.now() + '_' + Math.floor(Math.random() * 100);
+            const key = 'col_' + Date.now();
             doc.columns.push({ key, label, visible: true });
-            doc.rows.forEach(r => {
-                if (r[key] === undefined) r[key] = '';
-            });
+            doc.rows.forEach(r => { r[key] = ''; });
 
             input.value = '';
             saveDocumentsToStorage();
             renderColumnModalList();
-            refreshActiveView();
             showToast(`Columna "${label}" agregada`);
         }
 
-        function resetDefaultDxnColumns() {
+        function resetDefaultColumns() {
             const doc = getActiveDocument();
             if (doc.id === DXN_DEFAULT_DOC_ID) {
                 doc.columns = JSON.parse(JSON.stringify(DXN_DEFAULT_COLUMNS));
-                doc.pvColumnKey = 'pv';
             } else {
                 doc.columns.forEach(c => { c.visible = true; });
-                syncPvColumnAfterChange(doc);
             }
             saveDocumentsToStorage();
             renderColumnModalList();
-            refreshActiveView();
             showToast('Columnas restauradas');
         }
 
-        // Modal agregar nueva fila
         function openAddRowModal() {
             const doc = getActiveDocument();
             const fieldsWrap = document.getElementById('add-row-fields');
@@ -1646,418 +1498,172 @@
         function saveNewRow(e) {
             e.preventDefault();
             const doc = getActiveDocument();
+            const nameKey = getNameColumnKey(doc);
             const newRow = { id: Date.now() };
             document.querySelectorAll('#add-row-fields input[data-col-key]').forEach(inp => {
                 const k = inp.getAttribute('data-col-key');
-                newRow[k] = inp.value.trim();
+                const val = inp.value.trim();
+                newRow[k] = (k === nameKey && !val) ? MANUAL_PLACEHOLDER : val;
             });
             doc.rows.unshift(newRow);
             saveDocumentsToStorage();
             closeAddRowModal();
-            refreshActiveView();
+            renderTable();
+            renderPreviewPanel();
             showToast('Nueva fila agregada');
         }
 
-        // =====================================================================
-        // 9. MOTOR INTELIGENTE DE EXTRACCIÓN DE PDFs (SIN CATEGORÍA NI DESCRIPCIÓN)
-        // =====================================================================
-        function clusterPdfItemsIntoLines(items) {
-            const valid = items
-                .map(it => ({
-                    str: (it.str || '').trim(),
-                    x: it.transform[4],
-                    y: it.transform[5],
-                    width: it.width || ((it.str || '').length * 4.5),
-                    height: Math.abs(it.transform[3]) || 9
-                }))
-                .filter(it => it.str.length > 0);
-
-            if (valid.length === 0) return [];
-
-            valid.sort((a, b) => b.y - a.y);
-
-            const medianHeight = valid
-                .map(v => v.height)
-                .sort((a, b) => a - b)[Math.floor(valid.length / 2)] || 9;
-            const yTolerance = Math.max(3.2, Math.min(6.5, medianHeight * 0.48));
-
-            const lines = [];
-            valid.forEach(item => {
-                let targetLine = null;
-                let minDiff = Infinity;
-                for (let i = lines.length - 1; i >= Math.max(0, lines.length - 6); i--) {
-                    const diff = Math.abs(lines[i].y - item.y);
-                    if (diff <= yTolerance && diff < minDiff) {
-                        minDiff = diff;
-                        targetLine = lines[i];
-                    }
-                }
-                if (!targetLine) {
-                    targetLine = { y: item.y, tokens: [] };
-                    lines.push(targetLine);
-                }
-                targetLine.tokens.push(item);
-            });
-
-            lines.sort((a, b) => b.y - a.y);
-
-            return lines.map(line => {
-                line.tokens.sort((a, b) => a.x - b.x);
-                let joined = '';
-                let prevEnd = null;
-                line.tokens.forEach(tok => {
-                    if (prevEnd !== null) {
-                        const gap = tok.x - prevEnd;
-                        joined += gap > 14 ? '  ' : ' ';
-                    }
-                    joined += tok.str;
-                    prevEnd = tok.x + tok.width;
-                });
-                return {
-                    y: line.y,
-                    tokens: line.tokens,
-                    text: joined.trim()
-                };
-            });
-        }
-
-        function isMetadataOrNoiseLine(text) {
-            const t = text.trim();
-            if (!t) return true;
-            if (/^lista\s+de\s+precios/i.test(t)) return true;
-            if (/^distribuidor\s+independiente/i.test(t)) return true;
-            if (/^efectivo\s+desde/i.test(t)) return true;
-            if (/^dxn\s*per[uú]$/i.test(t)) return true;
-            if (/^alimentos\s+y\s+bebidas$/i.test(t)) return true;
-            if (/^p[aá]gina\s+\d+/i.test(t)) return true;
-            if (/^\*.*precio|igv\s*incluido/i.test(t)) return true;
-            return false;
-        }
-
-        function isTableHeaderLine(text) {
-            const t = text.toLowerCase();
-            const hasCode = /c[oó]digo/.test(t);
-            const hasName = /nombre|producto/.test(t);
-            const hasPriceOrPoints = /precio|distribuidor|menudeo|\bsv\b|\bpv\b/.test(t);
-            return (hasCode && hasName) || (hasName && hasPriceOrPoints && !/\d+[.,]\d{2}/.test(t));
-        }
-
-        function isNonProductSectionLine(text) {
-            const t = text.trim();
-            if (!t || isMetadataOrNoiseLine(t) || isTableHeaderLine(t)) return true;
-            if (/\d+[.,]\d{2}/.test(t)) return false;
-            if (/\b[A-Z]{2,4}\d{2,5}\b/.test(t)) return false;
-            if (/^\(incluido\s+igv\)$/i.test(t)) return true;
-            if (/^(producto|de\s+medida|distribuidor|menudeo)$/i.test(t)) return true;
-            return true;
-        }
-
-        function parseDxnStructuredRow(lineObj, rowId) {
-            const text = lineObj.text;
-            const decimalMatches = text.match(/\d+(?:[.,]\d{2})/g);
-            if (!decimalMatches || decimalMatches.length < 2) return null;
-
-            const numericValues = decimalMatches.map(n => parseFloat(n.replace(',', '.')));
-            const codeMatch = text.match(/\b([A-Z]{1,4}\d{2,5}[A-Z]?)\b/);
-            const code = codeMatch ? codeMatch[1] : '';
-
-            let descriptivePart = text;
-            if (code) {
-                descriptivePart = descriptivePart.replace(code, '').trim();
-            }
-            const firstPriceIdx = descriptivePart.search(/(?:S\/\s*)?\d+[.,]\d{2}/);
-            if (firstPriceIdx > 0) {
-                descriptivePart = descriptivePart.slice(0, firstPriceIdx).trim();
-            }
-
-            if (descriptivePart.length < 2) return null;
-
-            let name = descriptivePart;
-            let unit = '';
-            let content = '';
-
-            const unitPattern = /\b(Botella|Bolsa|Caja|Frasco|Lata|Pack|Vaso|Taza|Tubo|Barra|Sobre|Paquete|Estuche|Unidad|Pote|Sachet)\b/i;
-            const unitMatch = descriptivePart.match(unitPattern);
-
-            if (unitMatch && unitMatch.index > 2) {
-                name = descriptivePart.slice(0, unitMatch.index).trim();
-                const afterUnit = descriptivePart.slice(unitMatch.index).trim();
-
-                const doubleUnitRegex = new RegExp(`^(${unitMatch[1]})\\s+(${unitMatch[1]}\\s*x\\s*.+)$`, 'i');
-                const doubleMatch = afterUnit.match(doubleUnitRegex);
-                if (doubleMatch) {
-                    unit = doubleMatch[1];
-                    content = doubleMatch[2];
-                } else {
-                    const partsByGap = afterUnit.split(/\s{2,}/);
-                    if (partsByGap.length >= 2) {
-                        unit = partsByGap[0].trim();
-                        content = partsByGap.slice(1).join(' ').trim();
-                    } else {
-                        unit = unitMatch[1];
-                        content = afterUnit;
-                    }
-                }
-            }
-
-            let distPrice = 0;
-            let retailPrice = 0;
-            let sv = 0;
-            let pv = 0;
-
-            if (numericValues.length >= 4) {
-                distPrice = numericValues[numericValues.length - 4];
-                retailPrice = numericValues[numericValues.length - 3];
-                sv = numericValues[numericValues.length - 2];
-                pv = numericValues[numericValues.length - 1];
-            } else if (numericValues.length === 3) {
-                distPrice = numericValues[0];
-                sv = numericValues[1];
-                pv = numericValues[2];
-            } else if (numericValues.length === 2) {
-                distPrice = numericValues[0];
-                pv = numericValues[1];
-            }
-
-            return {
-                id: rowId,
-                code,
-                name,
-                unit,
-                content,
-                distPrice,
-                retailPrice,
-                sv,
-                pv
-            };
-        }
-
-        function parseGenericColumnarPdf(allPagesLines, fileName, headerTitle) {
-            let headerCentroids = [];
-            const rawRows = [];
-
-            allPagesLines.forEach((lines, pIdx) => {
-                const hIdx = lines.findIndex(l => isTableHeaderLine(l.text));
-                if (hIdx !== -1 && headerCentroids.length === 0) {
-                    const hTokens = lines[hIdx].tokens;
-                    const clusters = [];
-                    hTokens.forEach(tok => {
-                        const center = tok.x + tok.width / 2;
-                        const last = clusters[clusters.length - 1];
-                        if (last && (tok.x - last.maxX) < 26) {
-                            last.labels.push(tok.str);
-                            last.maxX = Math.max(last.maxX, tok.x + tok.width);
-                            last.center = (last.minX + last.maxX) / 2;
-                        } else {
-                            clusters.push({
-                                minX: tok.x,
-                                maxX: tok.x + tok.width,
-                                center,
-                                labels: [tok.str]
-                            });
-                        }
-                    });
-                    if (clusters.length >= 2) {
-                        headerCentroids = clusters
-                            .map((c, idx) => ({
-                                key: `col_${idx}`,
-                                label: c.labels.join(' ').trim(),
-                                center: c.center
-                            }))
-                            .filter(c => !/categor[íi]a|descripci[óo]n/i.test(c.label));
-                    }
-                }
-
-                lines.forEach((line, lIdx) => {
-                    if (lIdx === hIdx || isNonProductSectionLine(line.text)) return;
-
-                    if (headerCentroids.length >= 2) {
-                        const rowObj = {
-                            id: Date.now() + pIdx * 10000 + lIdx + Math.random()
-                        };
-                        headerCentroids.forEach(hc => { rowObj[hc.key] = ''; });
-
-                        line.tokens.forEach(tok => {
-                            const tokCenter = tok.x + tok.width / 2;
-                            let bestCol = headerCentroids[0];
-                            let bestDist = Math.abs(tokCenter - bestCol.center);
-                            for (let c = 1; c < headerCentroids.length; c++) {
-                                const d = Math.abs(tokCenter - headerCentroids[c].center);
-                                if (d < bestDist) {
-                                    bestDist = d;
-                                    bestCol = headerCentroids[c];
-                                }
-                            }
-                            rowObj[bestCol.key] = rowObj[bestCol.key]
-                                ? `${rowObj[bestCol.key]} ${tok.str}`
-                                : tok.str;
-                        });
-
-                        const nonEmptyCount = headerCentroids.filter(hc => rowObj[hc.key]).length;
-                        if (nonEmptyCount >= 2) {
-                            rawRows.push(rowObj);
-                        }
-                    } else {
-                        const parts = line.text.split(/\s{2,}/).map(s => s.trim()).filter(Boolean);
-                        if (parts.length >= 2) {
-                            const rowObj = {
-                                id: Date.now() + pIdx * 10000 + lIdx + Math.random()
-                            };
-                            parts.forEach((val, idx) => {
-                                rowObj[`col_${idx}`] = val;
-                            });
-                            rawRows.push(rowObj);
-                        }
-                    }
-                });
-            });
-
-            if (rawRows.length === 0) return null;
-
-            const maxCols = headerCentroids.length >= 2
-                ? headerCentroids.length
-                : Math.max(...rawRows.map(r => Object.keys(r).filter(k => k.startsWith('col_')).length));
-
-            const columns = [];
-            for (let i = 0; i < maxCols; i++) {
-                const key = `col_${i}`;
-                const label = headerCentroids[i]?.label || (i === 0 ? 'Nombre del Producto' : `Columna ${i + 1}`);
-                columns.push({ key, label, visible: true });
-            }
-
-            const pvCol = columns.find(c => /\bpv\b|punto/i.test(c.label)) || columns[columns.length - 1];
-
-            return {
-                id: 'pdf-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
-                title: headerTitle || fileName.replace(/\.pdf$/i, ''),
-                fileName,
-                uploadedAt: new Date().toLocaleString('es-PE'),
-                isBuiltIn: false,
-                pvColumnKey: pvCol.key,
-                columns,
-                rows: rawRows
-            };
+        // =========================================================================
+        // 9. EXTRACCIÓN DE PDF POR COORDENADAS X/Y CON RESPALDO "agregar manualmente"
+        // =========================================================================
+        function isReadableProductName(text) {
+            if (!text) return false;
+            const cleaned = text
+                .replace(/S\/\s*\d+(?:[.,]\d+)?/gi, '')
+                .replace(/\b\d+(?:[.,]\d+)?\b/g, '')
+                .replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ]/g, '')
+                .trim();
+            return cleaned.length >= 3;
         }
 
         async function handlePdfUpload(event) {
             const files = Array.from(event.target.files || []);
             if (files.length === 0) return;
 
-            showToast(`Analizando ${files.length} PDF(s)...`);
+            showToast(`Procesando ${files.length} PDF(s)...`);
 
             for (const file of files) {
                 try {
                     const arrayBuffer = await file.arrayBuffer();
                     const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-
-                    const allPagesLines = [];
-                    let headerTitleParts = [];
+                    let allLines = [];
 
                     for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
                         const page = await pdf.getPage(pageNum);
                         const textContent = await page.getTextContent();
-                        const clusteredLines = clusterPdfItemsIntoLines(textContent.items);
-                        allPagesLines.push(clusteredLines);
+                        const items = textContent.items
+                            .filter(it => it.str && it.str.trim())
+                            .map(it => ({
+                                x: it.transform[4],
+                                y: it.transform[5],
+                                str: it.str.trim()
+                            }));
 
-                        if (pageNum === 1) {
-                            headerTitleParts = clusteredLines
-                                .slice(0, 5)
-                                .map(l => l.text)
-                                .filter(t => !isTableHeaderLine(t) && !/\d+[.,]\d{2}/.test(t))
-                                .slice(0, 3);
-                        }
+                        items.sort((a, b) => b.y - a.y || a.x - b.x);
+
+                        const rowsByY = [];
+                        items.forEach(item => {
+                            const existing = rowsByY.find(r => Math.abs(r.y - item.y) <= 5);
+                            if (existing) {
+                                existing.items.push(item);
+                            } else {
+                                rowsByY.push({ y: item.y, items: [item] });
+                            }
+                        });
+
+                        rowsByY.forEach(r => {
+                            r.items.sort((a, b) => a.x - b.x);
+                            allLines.push(r.items);
+                        });
                     }
 
-                    const headerTitle = headerTitleParts.join(' — ').slice(0, 160) || file.name.replace(/\.pdf$/i, '');
+                    const headerTitle = allLines
+                        .slice(0, 3)
+                        .map(row => row.map(i => i.str).join(' '))
+                        .join(' — ')
+                        .slice(0, 140) || file.name.replace(/\.pdf$/i, '');
 
-                    const structuredRows = [];
-                    allPagesLines.forEach((lines, pIdx) => {
-                        lines.forEach((lineObj, lIdx) => {
-                            if (isNonProductSectionLine(lineObj.text)) return;
+                    const parsedRows = [];
 
-                            const parsed = parseDxnStructuredRow(
-                                lineObj,
-                                Date.now() + pIdx * 10000 + lIdx + Math.random()
-                            );
-                            if (parsed) {
-                                structuredRows.push(parsed);
-                            }
+                    allLines.forEach((lineItems, index) => {
+                        const fullLine = lineItems.map(i => i.str).join(' ');
+                        if (/c[oó]digo|nombre del producto|precio distribuidor|efectivo desde|lista de precios/i.test(fullLine)) {
+                            return;
+                        }
+
+                        const nums = fullLine.match(/\d+[.,]\d{2}/g);
+                        if (!nums || nums.length === 0) return;
+
+                        const parsedNums = nums.map(n => parseFloat(n.replace(',', '.')));
+                        const pv = parsedNums[parsedNums.length - 1] || 0;
+                        const sv = parsedNums.length >= 2 ? parsedNums[parsedNums.length - 2] : 0;
+                        const retailPrice = parsedNums.length >= 3 ? parsedNums[parsedNums.length - 3] : 0;
+                        const distPrice = parsedNums.length >= 4 ? parsedNums[parsedNums.length - 4] : (parsedNums[0] || 0);
+
+                        const codeMatch = fullLine.match(/\b[A-Z]{2,4}\d{2,4}\b/);
+                        const code = codeMatch ? codeMatch[0] : '';
+
+                        let rawName = fullLine
+                            .replace(/\b[A-Z]{2,4}\d{2,4}\b/g, '')
+                            .replace(/S\/\s*\d+[.,]\d{2}/gi, '')
+                            .replace(/\d+[.,]\d{2}/g, '')
+                            .replace(/\b(Botella|Caja|Bolsa|Frasco|Taza|Pack|Paquete|Lata|Vaso)\b.*$/i, '')
+                            .replace(/\s{2,}/g, ' ')
+                            .trim();
+
+                        const finalName = isReadableProductName(rawName) ? rawName : MANUAL_PLACEHOLDER;
+
+                        parsedRows.push({
+                            id: Date.now() + index + Math.random(),
+                            code,
+                            name: finalName,
+                            distPrice,
+                            retailPrice,
+                            sv,
+                            pv
                         });
                     });
 
-                    let createdDoc = null;
+                    const finalRows = parsedRows.length > 0
+                        ? parsedRows
+                        : allLines.map((items, idx) => {
+                            const txt = items.map(i => i.str).join(' ').trim();
+                            return {
+                                id: Date.now() + idx,
+                                code: '',
+                                name: isReadableProductName(txt) ? txt : MANUAL_PLACEHOLDER,
+                                distPrice: 0,
+                                retailPrice: 0,
+                                sv: 0,
+                                pv: 0
+                            };
+                        });
 
-                    if (structuredRows.length >= 3) {
-                        const hasUnit = structuredRows.some(r => r.unit);
-                        const hasContent = structuredRows.some(r => r.content);
-                        const hasRetail = structuredRows.some(r => r.retailPrice > 0);
-                        const hasSv = structuredRows.some(r => r.sv > 0);
-
-                        const columns = [
+                    const newDoc = {
+                        id: 'pdf-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+                        title: headerTitle,
+                        fileName: file.name,
+                        uploadedAt: new Date().toLocaleString('es-PE'),
+                        isBuiltIn: false,
+                        pvColumnKey: 'pv',
+                        columns: [
                             { key: 'code', label: 'Código de Producto', visible: false },
-                            { key: 'name', label: 'Nombre del Producto', visible: true }
-                        ];
+                            { key: 'name', label: 'Nombre del Producto', visible: true },
+                            { key: 'distPrice', label: 'Precio Distribuidor (Incluido IGV)', visible: true },
+                            { key: 'retailPrice', label: 'Precio Menudeo (Incluido IGV)', visible: true },
+                            { key: 'sv', label: 'SV', visible: true },
+                            { key: 'pv', label: 'PV', visible: true }
+                        ],
+                        rows: finalRows
+                    };
 
-                        if (hasUnit) columns.push({ key: 'unit', label: 'Unidad de medida', visible: false });
-                        if (hasContent) columns.push({ key: 'content', label: 'Contenido', visible: false });
-
-                        columns.push({ key: 'distPrice', label: 'Precio Distribuidor (Incluido IGV)', visible: true });
-
-                        if (hasRetail) columns.push({ key: 'retailPrice', label: 'Precio Menudeo (Incluido IGV)', visible: true });
-                        if (hasSv) columns.push({ key: 'sv', label: 'SV', visible: true });
-                        columns.push({ key: 'pv', label: 'PV', visible: true });
-
-                        createdDoc = {
-                            id: 'pdf-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
-                            title: headerTitle,
-                            fileName: file.name,
-                            uploadedAt: new Date().toLocaleString('es-PE'),
-                            isBuiltIn: false,
-                            pvColumnKey: 'pv',
-                            columns,
-                            rows: structuredRows
-                        };
-                    } else {
-                        createdDoc = parseGenericColumnarPdf(allPagesLines, file.name, headerTitle);
-                    }
-
-                    if (!createdDoc || createdDoc.rows.length === 0) {
-                        const flatLines = allPagesLines.flat().map((l, idx) => ({
-                            id: Date.now() + idx,
-                            lineNumber: idx + 1,
-                            name: l.text
-                        }));
-                        createdDoc = {
-                            id: 'pdf-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
-                            title: headerTitle,
-                            fileName: file.name,
-                            uploadedAt: new Date().toLocaleString('es-PE'),
-                            isBuiltIn: false,
-                            pvColumnKey: 'lineNumber',
-                            columns: [
-                                { key: 'lineNumber', label: 'N° Línea', visible: true },
-                                { key: 'name', label: 'Nombre del Producto', visible: true }
-                            ],
-                            rows: flatLines
-                        };
-                    }
-
-                    documents.unshift(createdDoc);
-                    activeDocId = createdDoc.id;
+                    documents.unshift(newDoc);
+                    activeDocId = newDoc.id;
                     selectedRowIds.clear();
                     clearSearchFilter();
                 } catch (err) {
-                    console.error('Error leyendo PDF:', err);
+                    console.error(err);
                     showToast(`Error al leer ${file.name}`);
                 }
             }
 
             event.target.value = '';
             saveDocumentsToStorage();
-            refreshActiveView();
+            renderTable();
+            updateSelectionAndPvSummary();
+            renderPreviewPanel();
             renderUploadedDocsPage();
-            const active = getActiveDocument();
-            showToast(`PDF cargado: ${active.rows.length} filas y ${active.columns.length} columnas`);
+            showToast('PDF cargado en la tabla');
         }
 
         function renderUploadedDocsPage() {
@@ -2079,10 +1685,10 @@
                             </div>
                             <h3 class="text-sm font-extrabold text-slate-900 line-clamp-2">${escapeHtml(doc.title)}</h3>
                             <p class="text-[11px] text-slate-500 truncate">Archivo: ${escapeHtml(doc.fileName)}</p>
-                            <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 pt-1">
+                            <div class="flex items-center gap-3 text-[11px] text-slate-500 pt-1">
                                 <span><strong>${doc.rows.length}</strong> filas</span>
                                 <span>•</span>
-                                <span><strong>${doc.columns.length}</strong> columnas</span>
+                                <span>${escapeHtml(doc.uploadedAt)}</span>
                             </div>
                         </div>
 
@@ -2094,7 +1700,6 @@
                             </button>
                             ${!doc.isBuiltIn ? `
                                 <button type="button" onclick="deleteUploadedDocument('${doc.id}')"
-                                    title="Eliminar documento"
                                     class="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200">
                                     <i data-lucide="trash-2" class="w-4 h-4"></i>
                                 </button>
@@ -2109,31 +1714,32 @@
         function openDocumentInTable(docId) {
             activeDocId = docId;
             selectedRowIds.clear();
+            editingRowId = null;
             clearSearchFilter();
-            refreshActiveView();
+            renderTable();
+            updateSelectionAndPvSummary();
+            renderPreviewPanel();
             navigateToPage('main');
             showToast('Documento cargado en la tabla');
         }
 
         function deleteUploadedDocument(docId) {
             documents = documents.filter(d => d.id !== docId);
-            if (documents.length === 0) {
-                documents = [createDefaultDxnDocument()];
-            }
             if (activeDocId === docId) {
                 activeDocId = documents[0].id;
                 selectedRowIds.clear();
-                clearSearchFilter();
             }
             saveDocumentsToStorage();
             renderUploadedDocsPage();
-            refreshActiveView();
+            renderTable();
+            updateSelectionAndPvSummary();
+            renderPreviewPanel();
             showToast('Documento eliminado');
         }
 
-        // =====================================================================
+        // =========================================================================
         // 10. UTILIDADES E INICIALIZACIÓN
-        // =====================================================================
+        // =========================================================================
         function showToast(msg) {
             const toast = document.getElementById('toast');
             document.getElementById('toast-msg').textContent = msg;
@@ -2141,13 +1747,15 @@
             clearTimeout(window._toastTimer);
             window._toastTimer = setTimeout(() => {
                 toast.classList.add('translate-y-24', 'opacity-0');
-            }, 2800);
+            }, 2600);
         }
 
         document.addEventListener('DOMContentLoaded', () => {
             loadDocumentsFromStorage();
             updateDocsBadge();
-            refreshActiveView();
+            renderTable();
+            updateSelectionAndPvSummary();
+            renderPreviewPanel();
             lucide.createIcons();
         });
     </script>
