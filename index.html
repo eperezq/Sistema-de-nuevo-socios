@@ -12,7 +12,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
-    <!-- PDF.js CDN para lectura y extracción de texto de PDFs -->
+    <!-- PDF.js CDN para lectura y extracción precisa de texto y coordenadas de PDFs -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
     <script>
@@ -58,7 +58,7 @@
             z-index: 20;
             background-color: #1d4ed8; /* blue-700 */
             color: #ffffff;
-            box-shadow: 0 2px 4px -1px rgba(15, 23, 42, 0.18);
+            box-shadow: 0 2px 4px -1px rgba(15, 23, 42, 0.2);
         }
     </style>
 </head>
@@ -79,7 +79,7 @@
                             DXN Perú & PDF
                         </span>
                     </div>
-                    <p class="text-[11px] text-slate-500 truncate">Gestión de listas de precios, columnas por documento y cálculo de PV</p>
+                    <p class="text-[11px] text-slate-500 truncate">Extractor tabular PDF inteligente, columnas por documento y suma PV</p>
                 </div>
             </div>
 
@@ -118,7 +118,7 @@
                                 <i data-lucide="file-check-2" class="w-3.5 h-3.5"></i>
                                 Documento Activo
                             </span>
-                            <span id="active-doc-meta" class="text-xs text-slate-500 font-medium">51 productos • Catálogo Oficial</span>
+                            <span id="active-doc-meta" class="text-xs text-slate-500 font-medium">51 filas • 4 columnas visibles</span>
                         </div>
                         <h2 id="active-doc-title" class="text-sm sm:text-base font-extrabold text-slate-900 leading-snug">
                             Lista de precios de Distribuidor Independiente (PERÚ) — Efectivo desde el 1ro de Setiembre del 2026 — Alimentos y Bebidas
@@ -144,14 +144,33 @@
                             <i data-lucide="plus" class="w-4 h-4"></i>
                             <span>Fila</span>
                         </button>
+
+                        <button type="button" onclick="resetAppCache()" title="Limpiar caché y restaurar catálogo oficial"
+                            class="px-3 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold flex items-center gap-1.5 transition-colors">
+                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                            <span class="hidden sm:inline">Reiniciar Caché</span>
+                        </button>
                     </div>
                 </div>
 
+                <!-- BARRA RÁPIDA DE COLUMNAS OCULTAS (RESTAURACIÓN EN 1 CLIC) -->
+                <div id="hidden-columns-bar" class="hidden pt-2 border-t border-slate-100 flex flex-wrap items-center gap-1.5">
+                    <span class="text-[11px] font-bold text-slate-500 mr-1 flex items-center gap-1">
+                        <i data-lucide="eye-off" class="w-3.5 h-3.5 text-slate-400"></i>
+                        Columnas ocultas:
+                    </span>
+                    <div id="hidden-columns-chips" class="flex flex-wrap items-center gap-1.5"></div>
+                    <button type="button" onclick="showAllDocumentColumns()"
+                        class="ml-auto text-[11px] font-bold text-blue-700 hover:underline px-2 py-0.5 rounded-lg bg-blue-50">
+                        Mostrar todas
+                    </button>
+                </div>
+
                 <!-- BARRA DE BÚSQUEDA CON DESPLEGABLE DE ALTERNATIVAS EN TIEMPO REAL -->
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start pt-1 border-t border-slate-100">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start pt-2 border-t border-slate-100">
                     <div class="lg:col-span-8 relative" id="search-autocomplete-wrapper">
                         <label for="table-search-input" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                            Buscar producto, categoría o valor (escribe para ver alternativas desplegables)
+                            Buscar producto, código o valor (escribe para ver alternativas desplegables)
                         </label>
                         <div class="relative">
                             <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
@@ -160,7 +179,7 @@
                                 oninput="handleSearchInput(this.value)"
                                 onfocus="handleSearchFocus()"
                                 onkeydown="handleSearchKeydown(event)"
-                                placeholder="Ej. Morinzhi, Lingzhi, Cocozhi, Spirulina, 87.00..."
+                                placeholder="Ej. Morinzhi, FB007, Lingzhi, Cocozhi, Spirulina, 87.00..."
                                 class="w-full pl-10 pr-24 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition-all">
 
                             <div class="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
@@ -369,7 +388,7 @@
                 <div>
                     <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Documentos subidos y listas de precios</h2>
                     <p class="text-xs text-slate-500 mt-0.5">
-                        Cada archivo PDF subido se guarda automáticamente con el nombre de referencia extraído de su cabecera, categorías unificadas y columnas personalizadas.
+                        Cada archivo PDF subido se guarda automáticamente con el nombre de referencia extraído de su cabecera, categorías unificadas y columnas reales independientes.
                     </p>
                 </div>
                 <label class="cursor-pointer px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-2xs shrink-0">
@@ -397,6 +416,19 @@
                 </div>
                 <button type="button" onclick="closeColumnModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
                     <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Acciones rápidas de visibilidad de columnas -->
+            <div class="flex flex-wrap items-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 text-[11px]">
+                <button type="button" onclick="applyDxnExcludedPreset()"
+                    class="px-2.5 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 font-bold flex items-center gap-1">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                    <span>Ocultar marcadas (Unidad, Contenido, Menudeo)</span>
+                </button>
+                <button type="button" onclick="showAllDocumentColumns(); renderColumnModalList();"
+                    class="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 font-bold">
+                    Mostrar todas
                 </button>
             </div>
 
@@ -465,75 +497,74 @@
         const DXN_DEFAULT_TITLE = 'Lista de precios de Distribuidor Independiente (PERÚ) — Efectivo desde el 1ro de Setiembre del 2026 — Alimentos y Bebidas';
 
         const DXN_DEFAULT_COLUMNS = [
+            { key: 'category', label: 'Categoría', visible: false },
             { key: 'code', label: 'Código de Producto', visible: false },
             { key: 'name', label: 'Nombre del Producto', visible: true },
-            { key: 'category', label: 'Categoría', visible: false },
             { key: 'unit', label: 'Unidad de medida', visible: false },
             { key: 'content', label: 'Contenido', visible: false },
-            { key: 'retailPrice', label: 'Precio Menudeo', visible: false },
             { key: 'distPrice', label: 'Precio Distribuidor (Incluido IGV)', visible: true },
+            { key: 'retailPrice', label: 'Precio Menudeo (Incluido IGV)', visible: false },
             { key: 'sv', label: 'SV', visible: true },
             { key: 'pv', label: 'PV', visible: true }
         ];
 
         const DXN_51_PRODUCTS = [
-            { id: 1,  code: 'FB001', name: 'DXN Morinzhi', category: 'Alimentos y Bebidas', unit: 'Botella', content: '285 ml', retailPrice: 113.00, distPrice: 87.00, sv: 38.70, pv: 5.50 },
-            { id: 2,  code: 'FB002', name: 'DXN Morinzyme', category: 'Alimentos y Bebidas', unit: 'Botella', content: '285 ml', retailPrice: 113.00, distPrice: 87.00, sv: 38.70, pv: 5.50 },
-            { id: 3,  code: 'FB004', name: 'DXN Zhi Cafe Classic', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 20g', retailPrice: 96.00, distPrice: 74.00, sv: 32.90, pv: 4.60 },
-            { id: 4,  code: 'FB006', name: 'DXN Cordyceps Cereal', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 30g', retailPrice: 138.00, distPrice: 106.00, sv: 47.10, pv: 6.60 },
-            { id: 5,  code: 'FB007', name: 'DXN Lingzhi Tea Latte', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '12 sobres x 30g', retailPrice: 99.00, distPrice: 76.00, sv: 33.80, pv: 4.80 },
-            { id: 6,  code: 'FB008', name: 'DXN White Coffee Zhino', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '12 sobres x 28g', retailPrice: 99.00, distPrice: 76.00, sv: 33.80, pv: 4.80 },
-            { id: 7,  code: 'FB011', name: 'DXN Lingzhi Coffee 3 in 1', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 21g', retailPrice: 96.00, distPrice: 74.00, sv: 32.90, pv: 4.60 },
-            { id: 8,  code: 'FB012', name: 'DXN Spica Tea', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 5g', retailPrice: 83.00, distPrice: 64.00, sv: 28.40, pv: 4.00 },
-            { id: 9,  code: 'FB013', name: 'DXN Lingzhi Black Coffee', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 4.5g', retailPrice: 96.00, distPrice: 74.00, sv: 32.90, pv: 4.60 },
-            { id: 10, code: 'FB014', name: 'DXN Cocozhi', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 32g', retailPrice: 112.00, distPrice: 86.00, sv: 38.20, pv: 5.40 },
-            { id: 11, code: 'FB015', name: 'DXN Spirulina Cereal', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '30 sobres x 30g', retailPrice: 164.00, distPrice: 126.00, sv: 56.00, pv: 7.90 },
-            { id: 12, code: 'FB016', name: 'DXN Zhi Mocha', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 21g', retailPrice: 105.00, distPrice: 81.00, sv: 36.00, pv: 5.10 },
-            { id: 13, code: 'FB017', name: 'DXN Vita Cafe', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 21g', retailPrice: 113.00, distPrice: 87.00, sv: 38.70, pv: 5.50 },
-            { id: 14, code: 'FB018', name: 'DXN Zhi Mint Plus', category: 'Alimentos y Bebidas', unit: 'Caja', content: '12 sobres x 25g', retailPrice: 130.00, distPrice: 100.00, sv: 44.40, pv: 6.30 },
-            { id: 15, code: 'FB021', name: 'DXN Civattino Coffee', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 25g', retailPrice: 118.00, distPrice: 91.00, sv: 40.40, pv: 5.70 },
-            { id: 16, code: 'FB024', name: 'DXN Lemonzhi', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 22g', retailPrice: 99.00, distPrice: 76.00, sv: 33.80, pv: 4.80 },
-            { id: 17, code: 'FB027', name: 'DXN Hong-T', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 2g', retailPrice: 78.00, distPrice: 60.00, sv: 26.70, pv: 3.80 },
-            { id: 18, code: 'FB031', name: 'DXN Apple Enzyme Drink', category: 'Alimentos y Bebidas', unit: 'Botella', content: '285 ml', retailPrice: 124.00, distPrice: 95.00, sv: 42.20, pv: 6.00 },
-            { id: 19, code: 'FB033', name: "DXN Lion's Mane Coffee", category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 21g', retailPrice: 105.00, distPrice: 81.00, sv: 36.00, pv: 5.10 },
-            { id: 20, code: 'FB036', name: 'DXN Zhitea', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 2g', retailPrice: 78.00, distPrice: 60.00, sv: 26.70, pv: 3.80 },
-            { id: 21, code: 'FB037', name: 'DXN Oocha', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 2g', retailPrice: 78.00, distPrice: 60.00, sv: 26.70, pv: 3.80 },
-            { id: 22, code: 'FB040', name: 'DXN Apple Fermented Jam', category: 'Alimentos y Bebidas', unit: 'Frasco', content: '240 g', retailPrice: 75.00, distPrice: 58.00, sv: 25.80, pv: 3.60 },
-            { id: 23, code: 'FB041', name: "DXN Lion's Mane Oocha", category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 2g', retailPrice: 85.00, distPrice: 65.00, sv: 28.90, pv: 4.10 },
-            { id: 24, code: 'FB042', name: "DXN Lion's Mane Coffee (cup)", category: 'Alimentos y Bebidas', unit: 'Vaso', content: '12 vasos x 21g', retailPrice: 94.00, distPrice: 72.00, sv: 32.00, pv: 4.50 },
-            { id: 25, code: 'FB045', name: 'DXN VCO-L 285ml', category: 'Alimentos y Bebidas', unit: 'Botella', content: '285 ml', retailPrice: 91.00, distPrice: 70.00, sv: 31.10, pv: 4.40 },
-            { id: 26, code: 'FB047', name: 'DXN Oozhi Tea', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 2g', retailPrice: 81.00, distPrice: 62.00, sv: 27.60, pv: 3.90 },
-            { id: 27, code: 'FB048', name: "DXN Lion's Mane Lemon Matcha", category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '15 sobres x 22g', retailPrice: 109.00, distPrice: 84.00, sv: 37.30, pv: 5.30 },
-            { id: 28, code: 'FB051', name: 'DXN Zhi Honey', category: 'Alimentos y Bebidas', unit: 'Frasco', content: '350 g', retailPrice: 96.00, distPrice: 74.00, sv: 32.90, pv: 4.60 },
-            { id: 29, code: 'FB054', name: 'DXN Multipurpose Seasoning', category: 'Alimentos y Bebidas', unit: 'Frasco', content: '150 g', retailPrice: 62.00, distPrice: 48.00, sv: 21.30, pv: 3.00 },
-            { id: 30, code: 'FB056', name: 'DXN Jujube Fruits', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '200 g', retailPrice: 73.00, distPrice: 56.00, sv: 24.90, pv: 3.50 },
-            { id: 31, code: 'FB057', name: 'DXN Goji Berries', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '150 g', retailPrice: 83.00, distPrice: 64.00, sv: 28.40, pv: 4.00 },
-            { id: 32, code: 'FB059', name: 'DXN Oozhi Tea 30g', category: 'Alimentos y Bebidas', unit: 'Lata', content: '30 g', retailPrice: 70.00, distPrice: 54.00, sv: 24.00, pv: 3.40 },
-            { id: 33, code: 'FB060', name: "DXN Oozhi Tea (30's)", category: 'Alimentos y Bebidas', unit: 'Caja', content: '30 sobres x 2g', retailPrice: 99.00, distPrice: 76.00, sv: 33.80, pv: 4.80 },
-            { id: 34, code: 'FB063', name: 'DXN Sugar', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 5g', retailPrice: 36.00, distPrice: 28.00, sv: 12.40, pv: 1.80 },
-            { id: 35, code: 'FB064', name: 'DXN Non Dairy Creamer', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 5g', retailPrice: 42.00, distPrice: 32.00, sv: 14.20, pv: 2.00 },
-            { id: 36, code: 'FB065', name: 'DXN Oolong Tea Powder 30g', category: 'Alimentos y Bebidas', unit: 'Lata', content: '30 g', retailPrice: 73.00, distPrice: 56.00, sv: 24.90, pv: 3.50 },
-            { id: 37, code: 'FB068', name: 'DXN Zhi Roasted Coffee', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '200 g', retailPrice: 88.00, distPrice: 68.00, sv: 30.20, pv: 4.30 },
-            { id: 38, code: 'FB071', name: 'DXN Ootea Lingzhi Coffee Mix 3 in 1', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 21g', retailPrice: 99.00, distPrice: 76.00, sv: 33.80, pv: 4.80 },
-            { id: 39, code: 'FB072', name: 'DXN Ootea Lingzhi Coffee Mix 3 in 1 Lite', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 21g', retailPrice: 99.00, distPrice: 76.00, sv: 33.80, pv: 4.80 },
-            { id: 40, code: 'FB073', name: 'DXN Ootea Lingzhi Coffee Mix 2 in 1', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 11g', retailPrice: 99.00, distPrice: 76.00, sv: 33.80, pv: 4.80 },
-            { id: 41, code: 'FB074', name: 'DXN Ootea Cordyceps Coffee Mix 3 in 1', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 21g', retailPrice: 109.00, distPrice: 84.00, sv: 37.30, pv: 5.30 },
-            { id: 42, code: 'FB075', name: 'DXN Ootea Zhi Mocha Mix', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 21g', retailPrice: 108.00, distPrice: 83.00, sv: 36.90, pv: 5.20 },
-            { id: 43, code: 'FB076', name: 'DXN Ootea Lingzhi Black Coffee Mix', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 4.5g', retailPrice: 99.00, distPrice: 76.00, sv: 33.80, pv: 4.80 },
-            { id: 44, code: 'FB077', name: 'DXN Ootea Vita Cafe Mix', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 21g', retailPrice: 116.00, distPrice: 89.00, sv: 39.60, pv: 5.60 },
-            { id: 45, code: 'FB078', name: 'DXN Ootea Eu Cafe Mix', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 21g', retailPrice: 116.00, distPrice: 89.00, sv: 39.60, pv: 5.60 },
-            { id: 46, code: 'FB080', name: 'DXN Spirulina Coffee', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 21g', retailPrice: 105.00, distPrice: 81.00, sv: 36.00, pv: 5.10 },
-            { id: 47, code: 'FB082', name: 'DXN Nutrizhi', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 30g', retailPrice: 127.00, distPrice: 98.00, sv: 43.60, pv: 6.20 },
-            { id: 48, code: 'FB085', name: 'DXN Spirulina Buckwheat Noodle', category: 'Alimentos y Bebidas', unit: 'Paquete', content: '4 paquetes x 85g', retailPrice: 68.00, distPrice: 52.00, sv: 23.10, pv: 3.30 },
-            { id: 49, code: 'FB088', name: 'DXN Chinese Cherry Sparkling Drink', category: 'Alimentos y Bebidas', unit: 'Pack', content: '6 latas x 325ml', retailPrice: 75.00, distPrice: 58.00, sv: 25.80, pv: 3.60 },
-            { id: 50, code: 'FB089', name: 'DXN Apple Sparkling Drink', category: 'Alimentos y Bebidas', unit: 'Pack', content: '6 latas x 325ml', retailPrice: 75.00, distPrice: 58.00, sv: 25.80, pv: 3.60 },
-            { id: 51, code: 'FB090', name: 'DXN Lingzhi Coffee 3 in 1 Lite', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: '20 sobres x 21g', retailPrice: 96.00, distPrice: 74.00, sv: 32.90, pv: 4.60 }
+            { id: 1,  code: 'FB007', name: 'DXN Morinzhi', category: 'Alimentos y Bebidas', unit: 'Botella', content: 'Botella x 285ml', distPrice: 87.00, retailPrice: 131.00, sv: 38.70, pv: 5.50 },
+            { id: 2,  code: 'FB027', name: 'DXN Morinzyme', category: 'Alimentos y Bebidas', unit: 'Botella', content: 'Botella x 285ml', distPrice: 87.00, retailPrice: 131.00, sv: 38.70, pv: 5.50 },
+            { id: 3,  code: 'FB063', name: 'DXN Zhi Cafe Classic', category: 'Alimentos y Bebidas', unit: 'Caja', content: 'Caja x 20 paquetes x 20g', distPrice: 85.00, retailPrice: 128.00, sv: 39.50, pv: 5.50 },
+            { id: 4,  code: 'FB069', name: 'DXN Cordyceps Cereal', category: 'Alimentos y Bebidas', unit: 'Caja', content: 'Caja x 20 paquetes x 30g', distPrice: 209.00, retailPrice: 314.00, sv: 85.90, pv: 19.00 },
+            { id: 5,  code: 'FB097', name: 'DXN Lingzhi Tea Latte', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: 'Bolsa x 12 paquetes x 30g', distPrice: 104.00, retailPrice: 156.00, sv: 45.20, pv: 7.00 },
+            { id: 6,  code: 'FB098', name: 'DXN White Coffee Zhino', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: 'Bolsa x 12 paquetes x 28g', distPrice: 104.00, retailPrice: 156.00, sv: 45.20, pv: 7.00 },
+            { id: 7,  code: 'FB109', name: 'DXN Lingzhi Coffee 3 in 1', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: 'Bolsa x 20 paquetes x 21g', distPrice: 82.00, retailPrice: 123.00, sv: 35.50, pv: 4.60 },
+            { id: 8,  code: 'FB121', name: 'DXN Spica Tea', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: 'Bolsa x 20 bolsas filtrantes x 5g', distPrice: 82.00, retailPrice: 123.00, sv: 35.70, pv: 5.50 },
+            { id: 9,  code: 'FB122', name: 'DXN Lingzhi Black Coffee', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: 'Bolsa x 20 paquetes x 4.5g', distPrice: 82.00, retailPrice: 123.00, sv: 35.50, pv: 4.60 },
+            { id: 10, code: 'FB124', name: 'DXN Cocozhi', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: 'Bolsa x 20 paquetes x 32g', distPrice: 104.00, retailPrice: 156.00, sv: 40.70, pv: 6.00 },
+            { id: 11, code: 'FB125', name: 'DXN Spirulina Cereal', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: 'Bolsa x 30 paquetes x 30g', distPrice: 181.00, retailPrice: 272.00, sv: 74.60, pv: 15.60 },
+            { id: 12, code: 'FB126', name: 'DXN Zhi Mocha', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: 'Bolsa x 20 paquetes x 21g', distPrice: 99.00, retailPrice: 149.00, sv: 44.90, pv: 6.50 },
+            { id: 13, code: 'FB128', name: 'DXN Vita Cafe', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: 'Bolsa x 20 paquetes x 21g', distPrice: 104.00, retailPrice: 156.00, sv: 45.20, pv: 6.20 },
+            { id: 14, code: 'FB143', name: 'DXN Zhi Mint Plus', category: 'Alimentos y Bebidas', unit: 'Caja', content: 'Caja x 12 paquetes x 25g', distPrice: 176.00, retailPrice: 264.00, sv: 78.10, pv: 12.00 },
+            { id: 15, code: 'FB150', name: 'DXN Civattino Coffee', category: 'Alimentos y Bebidas', unit: 'Botella', content: 'Botella x 200g', distPrice: 369.00, retailPrice: 554.00, sv: 163.10, pv: 38.40 },
+            { id: 16, code: 'FB155', name: 'DXN Lemonzhi', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: 'Bolsa x 20 paquetes x 22g', distPrice: 69.00, retailPrice: 104.00, sv: 28.00, pv: 4.70 },
+            { id: 17, code: 'FB188', name: 'DXN Hong-T', category: 'Alimentos y Bebidas', unit: 'Caja', content: 'Caja x 5 paquetes x 18g', distPrice: 82.00, retailPrice: 123.00, sv: 29.10, pv: 5.60 },
+            { id: 18, code: 'FB206', name: 'DXN Apple Enzyme Drink', category: 'Alimentos y Bebidas', unit: 'Caja', content: 'Caja x 15 paquetes x 50ml', distPrice: 169.00, retailPrice: 254.00, sv: 71.70, pv: 14.00 },
+            { id: 19, code: 'FB215', name: "DXN Lion's Mane Coffee", category: 'Alimentos y Bebidas', unit: 'Caja', content: 'Caja x 20 sachets x 21g', distPrice: 82.00, retailPrice: 123.00, sv: 27.80, pv: 8.30 },
+            { id: 20, code: 'FB223', name: 'DXN Zhitea', category: 'Alimentos y Bebidas', unit: 'Botella', content: 'Botella x 100g', distPrice: 92.00, retailPrice: 138.00, sv: 45.60, pv: 5.50 },
+            { id: 21, code: 'FB229', name: 'DXN Oocha', category: 'Alimentos y Bebidas', unit: 'Caja', content: 'Caja x 12 paquetes x 30g', distPrice: 104.00, retailPrice: 156.00, sv: 43.60, pv: 7.00 },
+            { id: 22, code: 'FB237', name: 'DXN Apple Fermented Jam', category: 'Alimentos y Bebidas', unit: 'Caja', content: 'Caja x 20 paquetes x 15g', distPrice: 64.00, retailPrice: 96.00, sv: 21.80, pv: 4.60 },
+            { id: 23, code: 'FB250', name: "DXN Lion's Mane Oocha", category: 'Alimentos y Bebidas', unit: 'Caja', content: 'Caja x 12 sachets x 30g', distPrice: 99.00, retailPrice: 149.00, sv: 33.60, pv: 8.30 },
+            { id: 24, code: 'FB267', name: "DXN Lion's Mane Coffee (cup)", category: 'Alimentos y Bebidas', unit: 'Taza', content: 'Taza x 1 sachet x 21g', distPrice: 8.00, retailPrice: 12.00, sv: 2.70, pv: 0.70 },
+            { id: 25, code: 'FB303', name: 'DXN VCO-L 285ml', category: 'Alimentos y Bebidas', unit: 'Botella', content: 'Botella x 285ml', distPrice: 184.00, retailPrice: 276.00, sv: 62.50, pv: 13.00 },
+            { id: 26, code: 'FB308', name: 'DXN Oozhi Tea', category: 'Alimentos y Bebidas', unit: 'Botella', content: 'Botella x 100g', distPrice: 91.00, retailPrice: 137.00, sv: 38.20, pv: 6.40 },
+            { id: 27, code: 'FB315', name: "DXN Lion's Mane Lemon Matcha", category: 'Alimentos y Bebidas', unit: 'Caja', content: 'Caja x 20 sobres x 22g', distPrice: 70.00, retailPrice: 105.00, sv: 23.80, pv: 5.50 },
+            { id: 28, code: 'FB328', name: 'DXN Zhi Honey', category: 'Alimentos y Bebidas', unit: 'Botella', content: 'Botella x 460g', distPrice: 167.00, retailPrice: 251.00, sv: 63.70, pv: 11.80 },
+            { id: 29, code: 'FB336', name: 'DXN Multipurpose Seasoning', category: 'Alimentos y Bebidas', unit: 'Botella', content: 'Botella x 120g', distPrice: 85.00, retailPrice: 128.00, sv: 28.80, pv: 5.10 },
+            { id: 30, code: 'FB337', name: 'DXN Jujube Fruits', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: 'Bolsa x 300g', distPrice: 58.00, retailPrice: 87.00, sv: 17.30, pv: 4.00 },
+            { id: 31, code: 'FB345', name: 'DXN Goji Berries', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: 'Bolsa x 350g', distPrice: 147.00, retailPrice: 221.00, sv: 43.70, pv: 11.50 },
+            { id: 32, code: 'FB351', name: 'DXN Oozhi Tea 30g', category: 'Alimentos y Bebidas', unit: 'Botella', content: 'Botella x 30g', distPrice: 33.00, retailPrice: 50.00, sv: 13.70, pv: 2.40 },
+            { id: 33, code: 'FB352', name: "DXN Oozhi Tea (30's)", category: 'Alimentos y Bebidas', unit: 'Caja', content: 'Caja x 30 paquetes x 1g', distPrice: 39.00, retailPrice: 59.00, sv: 16.30, pv: 2.90 },
+            { id: 34, code: 'FB360', name: 'DXN Sugar', category: 'Alimentos y Bebidas', unit: 'Caja', content: 'Caja x 30 paquetes x 5g', distPrice: 12.00, retailPrice: 18.00, sv: 3.60, pv: 0.60 },
+            { id: 35, code: 'FB361', name: 'DXN Non Dairy Creamer', category: 'Alimentos y Bebidas', unit: 'Caja', content: 'Caja x 30 paquetes x 5g', distPrice: 20.00, retailPrice: 30.00, sv: 6.00, pv: 1.50 },
+            { id: 36, code: 'FB362', name: 'DXN Oolong Tea Powder 30g', category: 'Alimentos y Bebidas', unit: 'Botella', content: 'Botella x 30g', distPrice: 58.00, retailPrice: 87.00, sv: 24.60, pv: 4.10 },
+            { id: 37, code: 'FB364', name: 'DXN Zhi Roasted Coffee', category: 'Alimentos y Bebidas', unit: 'Caja', content: 'Caja x 30 paquetes x 4g', distPrice: 78.00, retailPrice: 117.00, sv: 33.70, pv: 5.40 },
+            { id: 38, code: 'FB369', name: 'DXN Ootea Lingzhi Coffee Mix 3 in 1', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: 'Bolsa x 20 paquetes x 21g', distPrice: 82.00, retailPrice: 123.00, sv: 34.70, pv: 5.90 },
+            { id: 39, code: 'FB370', name: 'DXN Ootea Lingzhi Coffee Mix 3 in 1 Lite', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: 'Bolsa x 20 sobres x 21g', distPrice: 82.00, retailPrice: 123.00, sv: 34.70, pv: 5.90 },
+            { id: 40, code: 'FB371', name: 'DXN Ootea Lingzhi Coffee Mix 2 in 1', category: 'Alimentos y Bebidas', unit: 'Caja', content: 'Caja x 20 sobres x 11g', distPrice: 103.00, retailPrice: 155.00, sv: 44.20, pv: 5.60 },
+            { id: 41, code: 'FB372', name: 'DXN Ootea Cordyceps Coffee Mix 3 in 1', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: 'Bolsa x 20 paquetes x 21g', distPrice: 82.00, retailPrice: 123.00, sv: 35.20, pv: 5.90 },
+            { id: 42, code: 'FB373', name: 'DXN Ootea Zhi Mocha Mix', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: 'Bolsa x 20 paquetes x 21g', distPrice: 99.00, retailPrice: 149.00, sv: 44.00, pv: 7.10 },
+            { id: 43, code: 'FB375', name: 'DXN Ootea Lingzhi Black Coffee Mix', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: 'Bolsa x sobres x 4.5g', distPrice: 82.00, retailPrice: 123.00, sv: 34.70, pv: 5.90 },
+            { id: 44, code: 'FB376', name: 'DXN Ootea Vita Cafe Mix', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: 'Bolsa x 20 paquetes x 21g', distPrice: 104.00, retailPrice: 156.00, sv: 44.50, pv: 7.40 },
+            { id: 45, code: 'FB377', name: 'DXN Ootea Eu Cafe Mix', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: 'Bolsa x 20 paquetes x 21g', distPrice: 89.00, retailPrice: 134.00, sv: 38.20, pv: 6.30 },
+            { id: 46, code: 'FB397', name: 'DXN Spirulina Coffee', category: 'Alimentos y Bebidas', unit: 'Caja', content: 'Caja x 20 sachets x 21g', distPrice: 90.00, retailPrice: 135.00, sv: 30.50, pv: 8.30 },
+            { id: 47, code: 'FB432', name: 'DXN Nutrizhi', category: 'Alimentos y Bebidas', unit: 'Bolsa', content: 'Bolsa x 20 paquetes x 30g', distPrice: 135.00, retailPrice: 203.00, sv: 55.50, pv: 9.50 },
+            { id: 48, code: 'FB437', name: 'DXN Spirulina Buckwheat Noodle', category: 'Alimentos y Bebidas', unit: 'Caja', content: 'Caja x 4 paquetes x 65g', distPrice: 28.00, retailPrice: 42.00, sv: 9.70, pv: 2.10 },
+            { id: 49, code: 'FB442', name: 'DXN Chinese Cherry Sparkling Drink', category: 'Alimentos y Bebidas', unit: 'Botella', content: 'Botella x 330ml', distPrice: 15.00, retailPrice: 23.00, sv: 5.10, pv: 1.10 },
+            { id: 50, code: 'FB443', name: 'DXN Apple Sparkling Drink', category: 'Alimentos y Bebidas', unit: 'Botella', content: 'Botella x 330ml', distPrice: 14.00, retailPrice: 21.00, sv: 4.80, pv: 1.00 }
         ];
 
         // =====================================================================
         // 2. ESTADO GLOBAL Y PERSISTENCIA INDEPENDIENTE POR DOCUMENTO
         // =====================================================================
-        const STORAGE_KEY = 'hyo_dxn_pdf_documents_v3';
+        const STORAGE_KEY = 'hyo_dxn_pdf_documents_v4';
 
         let documents = [];
         let activeDocId = DXN_DEFAULT_DOC_ID;
@@ -560,7 +591,7 @@
         function ensureDocumentIntegrity(doc) {
             if (!Array.isArray(doc.columns) || doc.columns.length === 0) {
                 doc.columns = [
-                    { key: 'name', label: 'Nombre / Descripción', visible: true },
+                    { key: 'name', label: 'Nombre del Producto', visible: true },
                     { key: 'pv', label: 'PV', visible: true }
                 ];
             }
@@ -603,6 +634,21 @@
             updateDocsBadge();
         }
 
+        function resetAppCache() {
+            localStorage.removeItem(STORAGE_KEY);
+            localStorage.removeItem('hyo_dxn_pdf_documents_v3');
+            localStorage.removeItem('hyo_dxn_pdf_documents_v2');
+            documents = [createDefaultDxnDocument()];
+            activeDocId = DXN_DEFAULT_DOC_ID;
+            selectedRowIds.clear();
+            selectedCategory = '__ALL__';
+            clearSearchFilter();
+            saveDocumentsToStorage();
+            refreshActiveView();
+            renderUploadedDocsPage();
+            showToast('Caché limpiada y catálogo oficial restaurado');
+        }
+
         function getActiveDocument() {
             const found = documents.find(d => d.id === activeDocId) || documents[0];
             return ensureDocumentIntegrity(found);
@@ -643,6 +689,7 @@
         }
 
         function refreshActiveView() {
+            renderHiddenColumnsBar();
             renderCategoryFilter();
             renderPvColumnSelector();
             renderTable();
@@ -652,7 +699,7 @@
         }
 
         // =====================================================================
-        // 4. FILTRO POR CATEGORÍA Y BÚSQUEDA CON ALTERNATIVAS DESPLEGABLES
+        // 4. BARRA DE COLUMNAS OCULTAS, FILTRO CATEGORÍA Y BÚSQUEDA
         // =====================================================================
         function escapeHtml(str) {
             return String(str ?? '')
@@ -660,6 +707,53 @@
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;');
+        }
+
+        function renderHiddenColumnsBar() {
+            const doc = getActiveDocument();
+            const bar = document.getElementById('hidden-columns-bar');
+            const chips = document.getElementById('hidden-columns-chips');
+            if (!bar || !chips) return;
+
+            const hiddenCols = doc.columns
+                .map((col, idx) => ({ col, idx }))
+                .filter(item => !item.col.visible);
+
+            if (hiddenCols.length === 0) {
+                bar.classList.add('hidden');
+                return;
+            }
+
+            bar.classList.remove('hidden');
+            chips.innerHTML = hiddenCols.map(({ col, idx }) => `
+                <button type="button" onclick="toggleColumnVisibility(${idx}, true)"
+                    title="Volver a mostrar columna ${escapeHtml(col.label)}"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 hover:border-blue-300 text-[11px] font-semibold transition-colors">
+                    <i data-lucide="plus" class="w-3 h-3"></i>
+                    <span>${escapeHtml(col.label)}</span>
+                </button>
+            `).join('');
+        }
+
+        function showAllDocumentColumns() {
+            const doc = getActiveDocument();
+            doc.columns.forEach(c => { c.visible = true; });
+            saveDocumentsToStorage();
+            refreshActiveView();
+            showToast('Todas las columnas visibles');
+        }
+
+        function applyDxnExcludedPreset() {
+            const doc = getActiveDocument();
+            doc.columns.forEach(col => {
+                const isExcluded = ['unit', 'content', 'retailPrice'].includes(col.key) ||
+                    /unidad\s*de\s*medida|contenido|precio\s*menudeo/i.test(col.label);
+                col.visible = !isExcluded;
+            });
+            saveDocumentsToStorage();
+            renderColumnModalList();
+            refreshActiveView();
+            showToast('Columnas excluidas ocultadas');
         }
 
         function highlightQueryMatch(text, query) {
@@ -973,6 +1067,20 @@
             renderTable();
         }
 
+        function isNumericColumn(doc, col) {
+            if (['distPrice', 'retailPrice', 'sv', 'pv'].includes(col.key) || col.key === doc.pvColumnKey) {
+                return true;
+            }
+            if (/precio|importe|total|monto|\bsv\b|\bpv\b|s\//i.test(col.label)) {
+                return true;
+            }
+            const sample = doc.rows.slice(0, 10).map(r => r[col.key]).filter(v => v !== undefined && v !== null && v !== '');
+            if (sample.length > 0 && sample.every(v => typeof v === 'number' || /^\s*(S\/)?\s*\d+([.,]\d+)?\s*$/.test(String(v)))) {
+                return true;
+            }
+            return false;
+        }
+
         function renderTable() {
             const doc = getActiveDocument();
             const thead = document.getElementById('price-table-head');
@@ -983,9 +1091,9 @@
             const rows = getFilteredTableRows();
 
             document.getElementById('active-doc-title').textContent = doc.title;
-            document.getElementById('active-doc-meta').textContent = `${doc.rows.length} filas • ${visibleCols.length} columnas visibles`;
+            document.getElementById('active-doc-meta').textContent = `${doc.rows.length} filas • ${visibleCols.length} de ${doc.columns.length} columnas visibles`;
 
-            // Cabecera azul fija (sticky top-0) con eliminación directa (×) por columna
+            // Cabecera azul fija (sticky top-0) con botón directo × para ocultar/quitar columna
             thead.innerHTML = `
                 <tr>
                     <th class="py-3 px-3 w-10 text-center">
@@ -996,13 +1104,13 @@
                     <th class="py-3 px-2 w-10 text-center text-[11px] font-bold uppercase tracking-wider">#</th>
                     ${visibleCols.map(col => {
                         const realIdx = doc.columns.findIndex(c => c.key === col.key);
-                        const isNumeric = ['distPrice', 'retailPrice', 'sv', 'pv'].includes(col.key) || col.key === doc.pvColumnKey;
+                        const isNum = isNumericColumn(doc, col);
                         return `
-                            <th class="py-3 px-3 text-[11px] font-extrabold uppercase tracking-wider whitespace-nowrap ${isNumeric ? 'text-right' : 'text-left'}">
-                                <div class="inline-flex items-center gap-1.5 ${isNumeric ? 'flex-row-reverse' : ''}">
+                            <th class="py-3 px-3 text-[11px] font-extrabold uppercase tracking-wider whitespace-nowrap ${isNum ? 'text-right' : 'text-left'}">
+                                <div class="inline-flex items-center gap-1.5 ${isNum ? 'flex-row-reverse' : ''}">
                                     <span>${escapeHtml(col.label)}</span>
-                                    <button type="button" onclick="quickRemoveColumnFromHeader(event, ${realIdx})"
-                                        title="Eliminar columna ${escapeHtml(col.label)}"
+                                    <button type="button" onclick="quickHideColumnFromHeader(event, ${realIdx})"
+                                        title="Ocultar columna ${escapeHtml(col.label)}"
                                         class="w-4 h-4 rounded-full bg-white/15 hover:bg-rose-500 text-white flex items-center justify-center transition-colors">
                                         <i data-lucide="x" class="w-3 h-3"></i>
                                     </button>
@@ -1044,16 +1152,16 @@
                         </td>
                         <td class="py-2.5 px-2 text-center text-[11px] font-mono text-slate-400">${idx + 1}</td>
                         ${visibleCols.map(col => {
-                            const isNumeric = ['distPrice', 'retailPrice', 'sv', 'pv'].includes(col.key) || col.key === doc.pvColumnKey;
+                            const isNum = isNumericColumn(doc, col);
                             const isPvCol = col.key === doc.pvColumnKey;
                             const rawVal = row[col.key];
                             const formatted = formatCellDisplay(col.key, rawVal);
-                            const displayHtml = (!isNumeric && searchQuery.trim())
+                            const displayHtml = (!isNum && searchQuery.trim())
                                 ? highlightQueryMatch(rawVal ?? '—', searchQuery.trim())
                                 : formatted;
 
                             return `
-                                <td class="py-2.5 px-3 ${isNumeric ? 'text-right tabular-nums' : 'text-left'} ${
+                                <td class="py-2.5 px-3 ${isNum ? 'text-right tabular-nums' : 'text-left'} ${
                                     isPvCol
                                         ? (isSelected ? 'font-extrabold text-blue-800 bg-amber-200/50' : 'font-extrabold text-blue-700')
                                         : 'text-slate-800'
@@ -1073,9 +1181,20 @@
             lucide.createIcons();
         }
 
-        function quickRemoveColumnFromHeader(event, idx) {
+        function quickHideColumnFromHeader(event, idx) {
             event.stopPropagation();
-            deleteDocumentColumn(idx);
+            const doc = getActiveDocument();
+            const visibleCount = doc.columns.filter(c => c.visible).length;
+            if (visibleCount <= 1) {
+                showToast('Debe quedar al menos una columna visible');
+                return;
+            }
+            const col = doc.columns[idx];
+            if (!col) return;
+            col.visible = false;
+            saveDocumentsToStorage();
+            refreshActiveView();
+            showToast(`Columna "${col.label}" ocultada (puedes restaurarla arriba)`);
         }
 
         function toggleRowSelection(rowId) {
@@ -1129,7 +1248,7 @@
 
         function findPriceColumnKey(doc) {
             if (doc.rows.some(r => r.distPrice !== undefined)) return 'distPrice';
-            const found = doc.columns.find(c => /precio|importe|total|s\//i.test(c.label) || /price/i.test(c.key));
+            const found = doc.columns.find(c => /distribuidor|precio|importe|total|s\//i.test(c.label) || /price/i.test(c.key));
             return found ? found.key : null;
         }
 
@@ -1269,7 +1388,7 @@
                 }
                 container.innerHTML = `
                     <div class="space-y-2.5">
-                        ${rowsToPreview.slice(0, 30).map(row => {
+                        ${rowsToPreview.slice(0, 35).map(row => {
                             const isSel = selectedRowIds.has(row.id);
                             const titleText = row.name || row[visibleCols[0]?.key] || 'Registro';
                             return `
@@ -1306,7 +1425,7 @@
                             <h4 class="font-extrabold text-slate-900 text-xs mt-0.5">${escapeHtml(doc.title)}</h4>
                         </div>
                         <div class="divide-y divide-slate-100">
-                            ${rowsToPreview.slice(0, 35).map((r, i) => {
+                            ${rowsToPreview.slice(0, 40).map((r, i) => {
                                 const label = r.name || r[visibleCols[0]?.key] || '';
                                 const pricePart = r.distPrice !== undefined ? `S/${parseNumericCell(r.distPrice).toFixed(2)} • ` : '';
                                 const pvPart = `${parseNumericCell(r[doc.pvColumnKey]).toFixed(2)} PV`;
@@ -1561,180 +1680,442 @@
         }
 
         // =====================================================================
-        // 9. EXTRACCIÓN DE PDFs CON AGRUPACIÓN X/Y Y UNIFICACIÓN DE CATEGORÍAS
+        // 9. MOTOR INTELIGENTE DE EXTRACCIÓN DE PDFs (PDF.JS X/Y + ESTRUCTURAL)
         // =====================================================================
-        function slugifyKey(label, fallbackIdx) {
-            const base = String(label || '')
-                .toLowerCase()
-                .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-                .replace(/[^a-z0-9]+/g, '_')
-                .replace(/^_|_$/g, '');
-            return base || `col_${fallbackIdx}`;
+        function clusterPdfItemsIntoLines(items) {
+            const valid = items
+                .map(it => ({
+                    str: (it.str || '').trim(),
+                    x: it.transform[4],
+                    y: it.transform[5],
+                    width: it.width || ((it.str || '').length * 4.5),
+                    height: Math.abs(it.transform[3]) || 9
+                }))
+                .filter(it => it.str.length > 0);
+
+            if (valid.length === 0) return [];
+
+            // Ordenar de arriba hacia abajo (Y descendente)
+            valid.sort((a, b) => b.y - a.y);
+
+            const medianHeight = valid
+                .map(v => v.height)
+                .sort((a, b) => a - b)[Math.floor(valid.length / 2)] || 9;
+            const yTolerance = Math.max(3.2, Math.min(6.5, medianHeight * 0.48));
+
+            const lines = [];
+            valid.forEach(item => {
+                let targetLine = null;
+                let minDiff = Infinity;
+                for (let i = lines.length - 1; i >= Math.max(0, lines.length - 6); i--) {
+                    const diff = Math.abs(lines[i].y - item.y);
+                    if (diff <= yTolerance && diff < minDiff) {
+                        minDiff = diff;
+                        targetLine = lines[i];
+                    }
+                }
+                if (!targetLine) {
+                    targetLine = { y: item.y, tokens: [] };
+                    lines.push(targetLine);
+                }
+                targetLine.tokens.push(item);
+            });
+
+            lines.sort((a, b) => b.y - a.y);
+
+            return lines.map(line => {
+                line.tokens.sort((a, b) => a.x - b.x);
+                // Reconstruir texto con separación clara entre celdas distantes
+                let joined = '';
+                let prevEnd = null;
+                line.tokens.forEach(tok => {
+                    if (prevEnd !== null) {
+                        const gap = tok.x - prevEnd;
+                        joined += gap > 14 ? '  ' : ' ';
+                    }
+                    joined += tok.str;
+                    prevEnd = tok.x + tok.width;
+                });
+                return {
+                    y: line.y,
+                    tokens: line.tokens,
+                    text: joined.trim()
+                };
+            });
         }
 
-        function looksLikeCategoryHeader(lineText, numCount) {
-            const trimmed = lineText.trim();
-            if (!trimmed || numCount > 0) return false;
-            if (/^(código|codigo|nombre|unidad|contenido|precio|menudeo|distribuidor|igv|\bsv\b|\bpv\b|lista de precios|efectivo desde|página|pagina)\b/i.test(trimmed)) {
-                return false;
-            }
-            if (trimmed.length >= 3 && trimmed.length <= 75 && !/\d{3,}/.test(trimmed)) {
-                const words = trimmed.split(/\s+/);
-                if (words.length <= 8) return true;
+        function isMetadataOrNoiseLine(text) {
+            const t = text.trim();
+            if (!t) return true;
+            if (/^lista\s+de\s+precios/i.test(t)) return true;
+            if (/^distribuidor\s+independiente/i.test(t)) return true;
+            if (/^efectivo\s+desde/i.test(t)) return true;
+            if (/^dxn\s*per[uú]$/i.test(t)) return true;
+            if (/^p[aá]gina\s+\d+/i.test(t)) return true;
+            if (/^\*.*precio|igv\s*incluido/i.test(t)) return true;
+            return false;
+        }
+
+        function isTableHeaderLine(text) {
+            const t = text.toLowerCase();
+            const hasCode = /c[oó]digo/.test(t);
+            const hasName = /nombre|producto|descripci[oó]n/.test(t);
+            const hasPriceOrPoints = /precio|distribuidor|menudeo|\bsv\b|\bpv\b/.test(t);
+            return (hasCode && hasName) || (hasName && hasPriceOrPoints && !/\d+[.,]\d{2}/.test(t));
+        }
+
+        function isCategoryTitleLine(text) {
+            const t = text.trim();
+            if (!t || isMetadataOrNoiseLine(t) || isTableHeaderLine(t)) return false;
+            if (/\d+[.,]\d{2}/.test(t)) return false;
+            if (/\b[A-Z]{2,4}\d{2,5}\b/.test(t)) return false;
+            if (/^\(incluido\s+igv\)$/i.test(t)) return false;
+            if (/^(producto|de\s+medida|distribuidor|menudeo)$/i.test(t)) return false;
+            if (t.length >= 4 && t.length <= 75) {
+                return true;
             }
             return false;
+        }
+
+        // Analizador estructural especializado para listas de precios DXN / catálogos con Código, Nombre, Unidad, Contenido y Precios/SV/PV
+        function parseDxnStructuredRow(lineObj, currentCategory, rowId) {
+            const text = lineObj.text;
+
+            // Extraer todos los valores decimales (ej. 87.00, 131.00, 38.70, 5.50)
+            const decimalMatches = text.match(/\d+(?:[.,]\d{2})/g);
+            if (!decimalMatches || decimalMatches.length < 2) return null;
+
+            const numericValues = decimalMatches.map(n => parseFloat(n.replace(',', '.')));
+
+            // Detectar código alfanumérico (ej. FB007, PC012, SC001, HF004, etc.)
+            const codeMatch = text.match(/\b([A-Z]{1,4}\d{2,5}[A-Z]?)\b/);
+            const code = codeMatch ? codeMatch[1] : '';
+
+            // Quitar los precios/puntos numéricos finales y símbolos S/ para aislar la parte descriptiva
+            let descriptivePart = text;
+            if (code) {
+                descriptivePart = descriptivePart.replace(code, '').trim();
+            }
+            // Eliminar desde el primer "S/" o primer número decimal de precio hacia la derecha
+            const firstPriceIdx = descriptivePart.search(/(?:S\/\s*)?\d+[.,]\d{2}/);
+            if (firstPriceIdx > 0) {
+                descriptivePart = descriptivePart.slice(0, firstPriceIdx).trim();
+            }
+
+            if (descriptivePart.length < 2) return null;
+
+            // Intentar separar Nombre del Producto, Unidad de medida y Contenido
+            let name = descriptivePart;
+            let unit = '';
+            let content = '';
+
+            // Patrón típico DXN: "DXN Morinzhi  Botella  Botella x 285ml" o "DXN Zhi Cafe Classic  Caja  Caja x 20 paquetes x 20g"
+            const unitPattern = /\b(Botella|Bolsa|Caja|Frasco|Lata|Pack|Vaso|Taza|Tubo|Barra|Sobre|Paquete|Estuche|Unidad|Pote|Sachet)\b/i;
+            const unitMatch = descriptivePart.match(unitPattern);
+
+            if (unitMatch && unitMatch.index > 2) {
+                name = descriptivePart.slice(0, unitMatch.index).trim();
+                const afterUnit = descriptivePart.slice(unitMatch.index).trim();
+
+                // Si la unidad se repite (ej. "Botella Botella x 285ml" o "Caja Caja x 20...")
+                const doubleUnitRegex = new RegExp(`^(${unitMatch[1]})\\s+(${unitMatch[1]}\\s*x\\s*.+)$`, 'i');
+                const doubleMatch = afterUnit.match(doubleUnitRegex);
+                if (doubleMatch) {
+                    unit = doubleMatch[1];
+                    content = doubleMatch[2];
+                } else {
+                    const partsByGap = afterUnit.split(/\s{2,}/);
+                    if (partsByGap.length >= 2) {
+                        unit = partsByGap[0].trim();
+                        content = partsByGap.slice(1).join(' ').trim();
+                    } else {
+                        unit = unitMatch[1];
+                        content = afterUnit;
+                    }
+                }
+            }
+
+            // Asignar columnas numéricas en orden estándar DXN:
+            // 4 números: Precio Distribuidor, Precio Menudeo, SV, PV
+            // 3 números: Precio Distribuidor, SV, PV
+            // 2 números: Precio Distribuidor, PV
+            let distPrice = 0;
+            let retailPrice = 0;
+            let sv = 0;
+            let pv = 0;
+
+            if (numericValues.length >= 4) {
+                distPrice = numericValues[numericValues.length - 4];
+                retailPrice = numericValues[numericValues.length - 3];
+                sv = numericValues[numericValues.length - 2];
+                pv = numericValues[numericValues.length - 1];
+            } else if (numericValues.length === 3) {
+                distPrice = numericValues[0];
+                sv = numericValues[1];
+                pv = numericValues[2];
+            } else if (numericValues.length === 2) {
+                distPrice = numericValues[0];
+                pv = numericValues[1];
+            }
+
+            return {
+                id: rowId,
+                category: currentCategory || 'General',
+                code,
+                name,
+                unit,
+                content,
+                distPrice,
+                retailPrice,
+                sv,
+                pv
+            };
+        }
+
+        // Extractor tabular genérico por centroides X para PDFs con cualquier estructura de columnas
+        function parseGenericColumnarPdf(allPagesLines, fileName, headerTitle) {
+            let headerCentroids = [];
+            const rawRows = [];
+            let currentCategory = 'General';
+
+            allPagesLines.forEach((lines, pIdx) => {
+                // Buscar cabecera tabular en la página
+                const hIdx = lines.findIndex(l => isTableHeaderLine(l.text));
+                if (hIdx !== -1 && headerCentroids.length === 0) {
+                    const hTokens = lines[hIdx].tokens;
+                    const clusters = [];
+                    hTokens.forEach(tok => {
+                        const center = tok.x + tok.width / 2;
+                        const last = clusters[clusters.length - 1];
+                        if (last && (tok.x - last.maxX) < 26) {
+                            last.labels.push(tok.str);
+                            last.maxX = Math.max(last.maxX, tok.x + tok.width);
+                            last.center = (last.minX + last.maxX) / 2;
+                        } else {
+                            clusters.push({
+                                minX: tok.x,
+                                maxX: tok.x + tok.width,
+                                center,
+                                labels: [tok.str]
+                            });
+                        }
+                    });
+                    if (clusters.length >= 2) {
+                        headerCentroids = clusters.map((c, idx) => ({
+                            key: `col_${idx}`,
+                            label: c.labels.join(' ').trim(),
+                            center: c.center
+                        }));
+                    }
+                }
+
+                lines.forEach((line, lIdx) => {
+                    if (lIdx === hIdx || isMetadataOrNoiseLine(line.text)) return;
+                    if (isCategoryTitleLine(line.text)) {
+                        currentCategory = line.text.trim();
+                        return;
+                    }
+
+                    if (headerCentroids.length >= 2) {
+                        const rowObj = {
+                            id: Date.now() + pIdx * 10000 + lIdx + Math.random(),
+                            category: currentCategory
+                        };
+                        headerCentroids.forEach(hc => { rowObj[hc.key] = ''; });
+
+                        line.tokens.forEach(tok => {
+                            const tokCenter = tok.x + tok.width / 2;
+                            let bestCol = headerCentroids[0];
+                            let bestDist = Math.abs(tokCenter - bestCol.center);
+                            for (let c = 1; c < headerCentroids.length; c++) {
+                                const d = Math.abs(tokCenter - headerCentroids[c].center);
+                                if (d < bestDist) {
+                                    bestDist = d;
+                                    bestCol = headerCentroids[c];
+                                }
+                            }
+                            rowObj[bestCol.key] = rowObj[bestCol.key]
+                                ? `${rowObj[bestCol.key]} ${tok.str}`
+                                : tok.str;
+                        });
+
+                        const nonEmptyCount = headerCentroids.filter(hc => rowObj[hc.key]).length;
+                        if (nonEmptyCount >= 2) {
+                            rawRows.push(rowObj);
+                        }
+                    } else {
+                        // Separar por dobles espacios si no hubo cabecera clara
+                        const parts = line.text.split(/\s{2,}/).map(s => s.trim()).filter(Boolean);
+                        if (parts.length >= 2) {
+                            const rowObj = {
+                                id: Date.now() + pIdx * 10000 + lIdx + Math.random(),
+                                category: currentCategory
+                            };
+                            parts.forEach((val, idx) => {
+                                rowObj[`col_${idx}`] = val;
+                            });
+                            rawRows.push(rowObj);
+                        }
+                    }
+                });
+            });
+
+            if (rawRows.length === 0) return null;
+
+            const maxCols = headerCentroids.length >= 2
+                ? headerCentroids.length
+                : Math.max(...rawRows.map(r => Object.keys(r).filter(k => k.startsWith('col_')).length));
+
+            const columns = [];
+            const distinctCats = new Set(rawRows.map(r => r.category).filter(Boolean));
+            if (distinctCats.size > 1) {
+                columns.push({ key: 'category', label: 'Categoría', visible: true });
+            }
+
+            for (let i = 0; i < maxCols; i++) {
+                const key = `col_${i}`;
+                const label = headerCentroids[i]?.label || `Columna ${i + 1}`;
+                columns.push({ key, label, visible: true });
+            }
+
+            const pvCol = columns.find(c => /\bpv\b|punto/i.test(c.label)) || columns[columns.length - 1];
+
+            return {
+                id: 'pdf-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+                title: headerTitle || fileName.replace(/\.pdf$/i, ''),
+                fileName,
+                uploadedAt: new Date().toLocaleString('es-PE'),
+                isBuiltIn: false,
+                pvColumnKey: pvCol.key,
+                columns,
+                rows: rawRows
+            };
         }
 
         async function handlePdfUpload(event) {
             const files = Array.from(event.target.files || []);
             if (files.length === 0) return;
 
-            showToast(`Procesando ${files.length} PDF(s)...`);
+            showToast(`Analizando ${files.length} PDF(s)...`);
 
             for (const file of files) {
                 try {
                     const arrayBuffer = await file.arrayBuffer();
                     const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
 
-                    let headerLines = [];
-                    let unifiedRows = [];
-                    let detectedColLabels = [];
-                    let currentCategory = 'General';
+                    const allPagesLines = [];
+                    let headerTitleParts = [];
 
                     for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
                         const page = await pdf.getPage(pageNum);
                         const textContent = await page.getTextContent();
-
-                        // Agrupar tokens por fila vertical (Y)
-                        const yBuckets = [];
-                        textContent.items.forEach(item => {
-                            const str = (item.str || '').trim();
-                            if (!str) return;
-                            const x = item.transform[4];
-                            const y = item.transform[5];
-
-                            let bucket = yBuckets.find(b => Math.abs(b.y - y) <= 4.5);
-                            if (!bucket) {
-                                bucket = { y, items: [] };
-                                yBuckets.push(bucket);
-                            }
-                            bucket.items.push({ x, str });
-                        });
-
-                        yBuckets.sort((a, b) => b.y - a.y);
-
-                        const rowsWithTokens = yBuckets.map(b => {
-                            const sorted = b.items.sort((a, c) => a.x - c.x);
-                            return {
-                                y: b.y,
-                                tokens: sorted,
-                                fullText: sorted.map(t => t.str).join(' ').replace(/\s{2,}/g, ' ').trim()
-                            };
-                        }).filter(r => r.fullText.length > 0);
+                        const clusteredLines = clusterPdfItemsIntoLines(textContent.items);
+                        allPagesLines.push(clusteredLines);
 
                         if (pageNum === 1) {
-                            headerLines = rowsWithTokens.slice(0, 4).map(r => r.fullText);
+                            headerTitleParts = clusteredLines
+                                .slice(0, 5)
+                                .map(l => l.text)
+                                .filter(t => !isTableHeaderLine(t) && !/\d+[.,]\d{2}/.test(t))
+                                .slice(0, 3);
                         }
+                    }
 
-                        // Detectar fila de cabecera en la página si existe
-                        const headerRowIdx = rowsWithTokens.findIndex(r =>
-                            /\b(código|codigo)\b/i.test(r.fullText) && /\b(nombre|producto|descripción|descripcion)\b/i.test(r.fullText)
-                        );
+                    const headerTitle = headerTitleParts.join(' — ').slice(0, 160) || file.name.replace(/\.pdf$/i, '');
 
-                        if (headerRowIdx !== -1 && detectedColLabels.length === 0) {
-                            // Agrupar tokens de la cabecera en columnas por cercanía horizontal (X)
-                            const hTokens = rowsWithTokens[headerRowIdx].tokens;
-                            const colClusters = [];
-                            hTokens.forEach(tok => {
-                                const last = colClusters[colClusters.length - 1];
-                                if (last && (tok.x - last.maxX) < 38) {
-                                    last.parts.push(tok.str);
-                                    last.maxX = Math.max(last.maxX, tok.x + tok.str.length * 4);
-                                } else {
-                                    colClusters.push({
-                                        minX: tok.x,
-                                        maxX: tok.x + tok.str.length * 4,
-                                        parts: [tok.str]
-                                    });
-                                }
-                            });
+                    // Paso 1: Intentar extracción estructural de lista de precios DXN / comercial (todas las páginas y categorías)
+                    const structuredRows = [];
+                    let currentCategory = 'Alimentos y Bebidas';
 
-                            if (colClusters.length >= 2) {
-                                detectedColLabels = colClusters.map(c => c.parts.join(' ').trim());
-                            }
-                        }
+                    allPagesLines.forEach((lines, pIdx) => {
+                        lines.forEach((lineObj, lIdx) => {
+                            if (isMetadataOrNoiseLine(lineObj.text) || isTableHeaderLine(lineObj.text)) return;
 
-                        // Recorrer filas de datos y detectar separadores de categoría
-                        rowsWithTokens.forEach((r, rIdx) => {
-                            if (rIdx === headerRowIdx) return;
-
-                            const nums = r.fullText.match(/\d+[.,]\d{2}/g) || [];
-                            if (looksLikeCategoryHeader(r.fullText, nums.length)) {
-                                currentCategory = r.fullText;
+                            if (isCategoryTitleLine(lineObj.text)) {
+                                currentCategory = lineObj.text.trim();
                                 return;
                             }
 
-                            if (nums.length >= 1) {
-                                const parsedNums = nums.map(n => parseFloat(n.replace(',', '.')));
-                                const pv = parsedNums[parsedNums.length - 1] || 0;
-                                const sv = parsedNums.length >= 2 ? parsedNums[parsedNums.length - 2] : 0;
-                                const distPrice = parsedNums.length >= 3 ? parsedNums[parsedNums.length - 3] : parsedNums[0];
-
-                                const codeMatch = r.fullText.match(/\b([A-Z]{1,4}\d{2,5})\b/);
-                                const code = codeMatch ? codeMatch[1] : '';
-
-                                const cleanName = r.fullText
-                                    .replace(/\b([A-Z]{1,4}\d{2,5})\b/g, '')
-                                    .replace(/\d+[.,]\d{2}/g, '')
-                                    .replace(/\bS\/\b/gi, '')
-                                    .replace(/\s{2,}/g, ' ')
-                                    .trim();
-
-                                if (cleanName.length >= 2) {
-                                    unifiedRows.push({
-                                        id: Date.now() + pageNum * 1000 + rIdx + Math.random(),
-                                        code,
-                                        name: cleanName,
-                                        category: currentCategory,
-                                        distPrice,
-                                        sv,
-                                        pv
-                                    });
-                                }
+                            const parsed = parseDxnStructuredRow(
+                                lineObj,
+                                currentCategory,
+                                Date.now() + pIdx * 10000 + lIdx + Math.random()
+                            );
+                            if (parsed) {
+                                structuredRows.push(parsed);
                             }
                         });
+                    });
+
+                    let createdDoc = null;
+
+                    if (structuredRows.length >= 3) {
+                        const hasCode = structuredRows.some(r => r.code);
+                        const hasUnit = structuredRows.some(r => r.unit);
+                        const hasContent = structuredRows.some(r => r.content);
+                        const hasRetail = structuredRows.some(r => r.retailPrice > 0);
+                        const hasSv = structuredRows.some(r => r.sv > 0);
+                        const distinctCats = new Set(structuredRows.map(r => r.category).filter(Boolean));
+
+                        const columns = [
+                            { key: 'category', label: 'Categoría', visible: distinctCats.size > 1 },
+                            { key: 'code', label: 'Código de Producto', visible: false },
+                            { key: 'name', label: 'Nombre del Producto', visible: true }
+                        ];
+
+                        if (hasUnit) columns.push({ key: 'unit', label: 'Unidad de medida', visible: false });
+                        if (hasContent) columns.push({ key: 'content', label: 'Contenido', visible: false });
+
+                        columns.push({ key: 'distPrice', label: 'Precio Distribuidor (Incluido IGV)', visible: true });
+
+                        if (hasRetail) columns.push({ key: 'retailPrice', label: 'Precio Menudeo (Incluido IGV)', visible: false });
+                        if (hasSv) columns.push({ key: 'sv', label: 'SV', visible: true });
+                        columns.push({ key: 'pv', label: 'PV', visible: true });
+
+                        createdDoc = {
+                            id: 'pdf-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+                            title: headerTitle,
+                            fileName: file.name,
+                            uploadedAt: new Date().toLocaleString('es-PE'),
+                            isBuiltIn: false,
+                            pvColumnKey: 'pv',
+                            columns,
+                            rows: structuredRows
+                        };
+                    } else {
+                        // Paso 2: Respaldo para cualquier otro PDF tabular genérico con múltiples columnas
+                        createdDoc = parseGenericColumnarPdf(allPagesLines, file.name, headerTitle);
                     }
 
-                    const headerTitle = headerLines.join(' — ').slice(0, 150) || file.name.replace(/\.pdf$/i, '');
+                    if (!createdDoc || createdDoc.rows.length === 0) {
+                        // Último respaldo si el PDF es texto libre sin estructura tabular
+                        const flatLines = allPagesLines.flat().map((l, idx) => ({
+                            id: Date.now() + idx,
+                            lineNumber: idx + 1,
+                            description: l.text
+                        }));
+                        createdDoc = {
+                            id: 'pdf-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+                            title: headerTitle,
+                            fileName: file.name,
+                            uploadedAt: new Date().toLocaleString('es-PE'),
+                            isBuiltIn: false,
+                            pvColumnKey: 'lineNumber',
+                            columns: [
+                                { key: 'lineNumber', label: 'N° Línea', visible: true },
+                                { key: 'description', label: 'Contenido Extraído', visible: true }
+                            ],
+                            rows: flatLines
+                        };
+                    }
 
-                    // Construir columnas dinámicas por documento respetando nombres detectados
-                    const docColumns = [
-                        { key: 'code', label: detectedColLabels[0] || 'Código', visible: unifiedRows.some(r => r.code) },
-                        { key: 'name', label: detectedColLabels[1] || 'Nombre del Producto', visible: true },
-                        { key: 'category', label: 'Categoría', visible: new Set(unifiedRows.map(r => r.category)).size > 1 },
-                        { key: 'distPrice', label: 'Precio Distribuidor (S/)', visible: true },
-                        { key: 'sv', label: 'SV', visible: true },
-                        { key: 'pv', label: 'PV', visible: true }
-                    ];
-
-                    const newDoc = {
-                        id: 'pdf-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
-                        title: headerTitle,
-                        fileName: file.name,
-                        uploadedAt: new Date().toLocaleString('es-PE'),
-                        isBuiltIn: false,
-                        pvColumnKey: 'pv',
-                        columns: docColumns,
-                        rows: unifiedRows
-                    };
-
-                    documents.unshift(newDoc);
-                    activeDocId = newDoc.id;
+                    documents.unshift(createdDoc);
+                    activeDocId = createdDoc.id;
                     selectedRowIds.clear();
                     selectedCategory = '__ALL__';
                     clearSearchFilter();
                 } catch (err) {
-                    console.error(err);
+                    console.error('Error leyendo PDF:', err);
                     showToast(`Error al leer ${file.name}`);
                 }
             }
@@ -1743,7 +2124,8 @@
             saveDocumentsToStorage();
             refreshActiveView();
             renderUploadedDocsPage();
-            showToast('PDF procesado y unificado en la tabla');
+            const active = getActiveDocument();
+            showToast(`PDF cargado: ${active.rows.length} filas y ${active.columns.length} columnas`);
         }
 
         function renderUploadedDocsPage() {
@@ -1831,7 +2213,7 @@
             clearTimeout(window._toastTimer);
             window._toastTimer = setTimeout(() => {
                 toast.classList.add('translate-y-24', 'opacity-0');
-            }, 2600);
+            }, 2800);
         }
 
         document.addEventListener('DOMContentLoaded', () => {
@@ -1843,3 +2225,4 @@
     </script>
 </body>
 </html>
+```
