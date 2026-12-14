@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -79,7 +78,7 @@
                             DXN Perú & PDF
                         </span>
                     </div>
-                    <p class="text-[11px] text-slate-500 truncate">Extractor tabular PDF inteligente, columnas por documento y suma PV</p>
+                    <p class="text-[11px] text-slate-500 truncate">Extractor tabular PDF inteligente, edición en celda y suma PV</p>
                 </div>
             </div>
 
@@ -118,7 +117,7 @@
                                 <i data-lucide="file-check-2" class="w-3.5 h-3.5"></i>
                                 Documento Activo
                             </span>
-                            <span id="active-doc-meta" class="text-xs text-slate-500 font-medium">51 filas • 4 columnas visibles</span>
+                            <span id="active-doc-meta" class="text-xs text-slate-500 font-medium">50 filas • 5 columnas visibles</span>
                         </div>
                         <h2 id="active-doc-title" class="text-sm sm:text-base font-extrabold text-slate-900 leading-snug">
                             Lista de precios de Distribuidor Independiente (PERÚ) — Efectivo desde el 1ro de Setiembre del 2026 — Alimentos y Bebidas
@@ -229,21 +228,6 @@
                         </div>
                     </div>
                 </div>
-
-                <!-- Barra de filtro por categoría (aparece automáticamente si hay categorías distintas) -->
-                <div id="category-filter-bar" class="hidden pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex items-center gap-2 text-xs">
-                        <span class="font-bold text-slate-600 flex items-center gap-1">
-                            <i data-lucide="tag" class="w-3.5 h-3.5 text-blue-700"></i>
-                            Categoría:
-                        </span>
-                        <select id="category-filter-select" onchange="handleCategoryFilterChange(this.value)"
-                            class="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold text-slate-800 focus:outline-none focus:border-blue-600">
-                            <option value="__ALL__">Todas las categorías</option>
-                        </select>
-                    </div>
-                    <span id="category-filter-count" class="text-[11px] text-slate-500 font-medium"></span>
-                </div>
             </div>
 
             <!-- GRID PRINCIPAL: TABLA A LA IZQUIERDA Y PANEL DE VISTA PREVIA A LA DERECHA -->
@@ -251,6 +235,15 @@
 
                 <!-- COLUMNA IZQUIERDA (7 cols): TABLA CON CABECERA AZUL STICKY + PANEL FILAS SELECCIONADAS Y SUMA PV -->
                 <div class="xl:col-span-7 space-y-4">
+
+                    <!-- Aviso rápido de edición en celda -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-blue-50/70 border border-blue-200/80 text-[11px] text-blue-900">
+                        <div class="flex items-center gap-1.5">
+                            <i data-lucide="edit-3" class="w-3.5 h-3.5 text-blue-700 shrink-0"></i>
+                            <span>Las celdas no extraídas del PDF muestran <code class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">date none</code>. Haz <strong>doble clic</strong> o pulsa el lápiz en cualquier celda para editarla.</span>
+                        </div>
+                        <span id="date-none-counter-badge" class="hidden px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-extrabold">0 por editar</span>
+                    </div>
 
                     <!-- CONTENEDOR DE TABLA CON CABECERA AZUL FIJA -->
                     <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
@@ -278,7 +271,7 @@
                                     <h3 class="text-sm font-extrabold text-slate-900">
                                         Filas seleccionadas: <span id="selected-rows-count" class="text-blue-700">0</span>
                                     </h3>
-                                    <p class="text-[11px] text-slate-500">Haz clic en cualquier fila de la tabla para seleccionar o quitar</p>
+                                    <p class="text-[11px] text-slate-500">Haz clic en cualquier fila para seleccionar/quitar • Doble clic en una celda para editar</p>
                                 </div>
                             </div>
 
@@ -362,7 +355,7 @@
 
                     <!-- Acciones de exportación -->
                     <div class="px-4 py-3 bg-white border-t border-slate-200 flex items-center justify-between gap-2">
-                        <span id="preview-footer-info" class="text-[11px] font-medium text-slate-500">Mostrando 51 registros</span>
+                        <span id="preview-footer-info" class="text-[11px] font-medium text-slate-500">Mostrando 50 registros</span>
                         <div class="flex items-center gap-2">
                             <button type="button" onclick="exportActiveDocCSV()"
                                 class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors">
@@ -388,7 +381,7 @@
                 <div>
                     <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Documentos subidos y listas de precios</h2>
                     <p class="text-xs text-slate-500 mt-0.5">
-                        Cada archivo PDF subido se guarda automáticamente con el nombre de referencia extraído de su cabecera, categorías unificadas y columnas reales independientes.
+                        Cada archivo PDF subido conserva sus columnas alineadas y asigna <code class="bg-amber-100 text-amber-900 px-1 rounded font-bold">date none</code> a los campos no extraídos para edición posterior sin desordenar la tabla.
                     </p>
                 </div>
                 <label class="cursor-pointer px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-2xs shrink-0">
@@ -491,8 +484,9 @@
 
     <script>
         // =====================================================================
-        // 1. CATÁLOGO OFICIAL PRECARGADO DXN PERÚ (51 PRODUCTOS ALIMENTOS Y BEBIDAS)
+        // 1. CONSTANTES Y CATÁLOGO OFICIAL PRECARGADO DXN PERÚ
         // =====================================================================
+        const MISSING_CELL_PLACEHOLDER = 'date none';
         const DXN_DEFAULT_DOC_ID = 'dxn-peru-2026-09';
         const DXN_DEFAULT_TITLE = 'Lista de precios de Distribuidor Independiente (PERÚ) — Efectivo desde el 1ro de Setiembre del 2026 — Alimentos y Bebidas';
 
@@ -563,7 +557,7 @@
         // =====================================================================
         // 2. ESTADO GLOBAL Y PERSISTENCIA INDEPENDIENTE POR DOCUMENTO
         // =====================================================================
-        const STORAGE_KEY = 'hyo_dxn_pdf_documents_v5';
+        const STORAGE_KEY = 'hyo_dxn_pdf_documents_v6';
 
         let documents = [];
         let activeDocId = DXN_DEFAULT_DOC_ID;
@@ -572,6 +566,17 @@
         let activeSuggestionIndex = -1;
         let selectedRowIds = new Set();
         let previewMode = 'cards';
+        let editingCellState = null; // { rowId, colKey }
+
+        function isMissingCellValue(val) {
+            if (val === null || val === undefined) return true;
+            const s = String(val).trim();
+            return s === '' || s.toLowerCase() === MISSING_CELL_PLACEHOLDER;
+        }
+
+        function normalizeCellFallback(val) {
+            return isMissingCellValue(val) ? MISSING_CELL_PLACEHOLDER : val;
+        }
 
         function createDefaultDxnDocument() {
             return {
@@ -595,7 +600,6 @@
                     { key: 'pv', label: 'PV', visible: true }
                 ];
             } else {
-                // Eliminar cualquier columna de categoría o descripción heredada
                 doc.columns = doc.columns.filter(c =>
                     c.key !== 'category' &&
                     !/categor[íi]a|descripci[óo]n/i.test(c.label) &&
@@ -609,9 +613,17 @@
             if (!Array.isArray(doc.rows)) {
                 doc.rows = [];
             }
+
+            // Garantizar que ninguna celda quede vacía o desalineada: reemplazar faltantes por "date none"
             doc.rows.forEach(r => {
-                if (r && 'category' in r) delete r.category;
-                if (r && 'description' in r) delete r.description;
+                if (!r || typeof r !== 'object') return;
+                if ('category' in r) delete r.category;
+                if ('description' in r) delete r.description;
+                doc.columns.forEach(col => {
+                    if (r[col.key] === undefined || r[col.key] === null || String(r[col.key]).trim() === '') {
+                        r[col.key] = MISSING_CELL_PLACEHOLDER;
+                    }
+                });
             });
 
             const hasPvCol = doc.columns.some(c => c.key === doc.pvColumnKey);
@@ -652,12 +664,14 @@
 
         function resetAppCache() {
             localStorage.removeItem(STORAGE_KEY);
+            localStorage.removeItem('hyo_dxn_pdf_documents_v5');
             localStorage.removeItem('hyo_dxn_pdf_documents_v4');
             localStorage.removeItem('hyo_dxn_pdf_documents_v3');
             localStorage.removeItem('hyo_dxn_pdf_documents_v2');
             documents = [createDefaultDxnDocument()];
             activeDocId = DXN_DEFAULT_DOC_ID;
             selectedRowIds.clear();
+            editingCellState = null;
             clearSearchFilter();
             saveDocumentsToStorage();
             refreshActiveView();
@@ -996,18 +1010,20 @@
         });
 
         // =====================================================================
-        // 5. RENDERIZADO DE TABLA CON CABECERA AZUL STICKY Y SELECCIÓN DE FILAS
+        // 5. RENDERIZADO DE TABLA, EDICIÓN EN CELDA Y SELECCIÓN DE FILAS
         // =====================================================================
         function parseNumericCell(val) {
             if (typeof val === 'number') return isNaN(val) ? 0 : val;
-            if (val === null || val === undefined) return 0;
+            if (isMissingCellValue(val)) return 0;
             const cleaned = String(val).replace(/S\/|PV|SV|\s|,/gi, '').trim();
             const num = parseFloat(cleaned);
             return isNaN(num) ? 0 : num;
         }
 
         function formatCellDisplay(colKey, val) {
-            if (val === null || val === undefined || val === '') return '—';
+            if (isMissingCellValue(val)) {
+                return `<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-100/90 text-amber-900 border border-amber-300/80 font-mono text-[11px] font-bold tracking-tight whitespace-nowrap">${MISSING_CELL_PLACEHOLDER}</span>`;
+            }
             if (colKey === 'distPrice' || colKey === 'retailPrice') {
                 const n = parseNumericCell(val);
                 return `S/ ${n.toFixed(2)}`;
@@ -1017,6 +1033,55 @@
                 return n.toFixed(2);
             }
             return escapeHtml(val);
+        }
+
+        function startInlineCellEdit(event, rowId, colKey) {
+            event.stopPropagation();
+            editingCellState = { rowId, colKey };
+            renderTable();
+            setTimeout(() => {
+                const inp = document.getElementById('inline-cell-editor-input');
+                if (inp) {
+                    inp.focus();
+                    inp.select();
+                }
+            }, 10);
+        }
+
+        function commitInlineCellEdit(rowId, colKey, rawInputValue) {
+            const doc = getActiveDocument();
+            const row = doc.rows.find(r => r.id === rowId);
+            if (!row) {
+                editingCellState = null;
+                renderTable();
+                return;
+            }
+
+            const trimmed = (rawInputValue ?? '').trim();
+            if (trimmed === '' || trimmed.toLowerCase() === MISSING_CELL_PLACEHOLDER) {
+                row[colKey] = MISSING_CELL_PLACEHOLDER;
+            } else if (['distPrice', 'retailPrice', 'sv', 'pv'].includes(colKey) || colKey === doc.pvColumnKey) {
+                const parsed = parseFloat(trimmed.replace(/S\/|PV|SV|\s|,/gi, ''));
+                row[colKey] = isNaN(parsed) ? trimmed : parsed;
+            } else {
+                row[colKey] = trimmed;
+            }
+
+            editingCellState = null;
+            saveDocumentsToStorage();
+            refreshActiveView();
+            showToast('Celda actualizada y ordenada');
+        }
+
+        function handleInlineCellKeydown(event, rowId, colKey) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                commitInlineCellEdit(rowId, colKey, event.target.value);
+            } else if (event.key === 'Escape') {
+                event.preventDefault();
+                editingCellState = null;
+                renderTable();
+            }
         }
 
         function renderPvColumnSelector() {
@@ -1051,7 +1116,9 @@
             if (/precio|importe|total|monto|\bsv\b|\bpv\b|s\//i.test(col.label)) {
                 return true;
             }
-            const sample = doc.rows.slice(0, 10).map(r => r[col.key]).filter(v => v !== undefined && v !== null && v !== '');
+            const sample = doc.rows.slice(0, 10)
+                .map(r => r[col.key])
+                .filter(v => !isMissingCellValue(v));
             if (sample.length > 0 && sample.every(v => typeof v === 'number' || /^\s*(S\/)?\s*\d+([.,]\d+)?\s*$/.test(String(v)))) {
                 return true;
             }
@@ -1067,6 +1134,23 @@
             const visibleCols = doc.columns.filter(c => c.visible);
             const nameKey = getProductNameColumnKey(doc);
             const rows = getFilteredTableRows();
+
+            // Contar celdas "date none" pendientes de edición
+            let dateNoneCount = 0;
+            doc.rows.forEach(r => {
+                visibleCols.forEach(c => {
+                    if (isMissingCellValue(r[c.key])) dateNoneCount++;
+                });
+            });
+            const dnBadge = document.getElementById('date-none-counter-badge');
+            if (dnBadge) {
+                if (dateNoneCount > 0) {
+                    dnBadge.textContent = `${dateNoneCount} celda(s) "date none"`;
+                    dnBadge.classList.remove('hidden');
+                } else {
+                    dnBadge.classList.add('hidden');
+                }
+            }
 
             document.getElementById('active-doc-title').textContent = doc.title;
             document.getElementById('active-doc-meta').textContent = `${doc.rows.length} filas • ${visibleCols.length} de ${doc.columns.length} columnas visibles`;
@@ -1117,34 +1201,62 @@
                 const isSelected = selectedRowIds.has(row.id);
                 return `
                     <tr onclick="toggleRowSelection(${row.id})"
-                        class="cursor-pointer transition-colors ${
+                        class="group cursor-pointer transition-colors ${
                             isSelected
                                 ? 'bg-amber-100/90 hover:bg-amber-100 border-l-4 border-l-amber-500 font-semibold'
                                 : 'bg-white hover:bg-blue-50/60'
                         }">
-                        <td class="py-2.5 px-3 text-center" onclick="event.stopPropagation()">
+                        <td class="py-2.5 px-3 text-center align-middle" onclick="event.stopPropagation()">
                             <input type="checkbox" ${isSelected ? 'checked' : ''}
                                 onchange="toggleRowSelection(${row.id})"
                                 class="w-4 h-4 rounded accent-blue-700 cursor-pointer">
                         </td>
-                        <td class="py-2.5 px-2 text-center text-[11px] font-mono text-slate-400">${idx + 1}</td>
+                        <td class="py-2.5 px-2 text-center align-middle text-[11px] font-mono text-slate-400">${idx + 1}</td>
                         ${visibleCols.map(col => {
                             const isNum = isNumericColumn(doc, col);
                             const isPvCol = col.key === doc.pvColumnKey;
                             const isNameCol = col.key === nameKey;
                             const rawVal = row[col.key];
+                            const isMissing = isMissingCellValue(rawVal);
+                            const isEditingThis = editingCellState &&
+                                editingCellState.rowId === row.id &&
+                                editingCellState.colKey === col.key;
+
+                            if (isEditingThis) {
+                                const initialInputVal = isMissing ? '' : String(rawVal);
+                                return `
+                                    <td class="py-1.5 px-2 align-middle" onclick="event.stopPropagation()">
+                                        <input type="text" id="inline-cell-editor-input"
+                                            value="${escapeHtml(initialInputVal)}"
+                                            placeholder="Escribir valor..."
+                                            onkeydown="handleInlineCellKeydown(event, ${row.id}, '${col.key}')"
+                                            onblur="commitInlineCellEdit(${row.id}, '${col.key}', this.value)"
+                                            class="w-full min-w-[105px] px-2.5 py-1.5 bg-white border-2 border-blue-600 rounded-lg text-xs font-bold text-slate-900 shadow-xs focus:outline-none">
+                                    </td>
+                                `;
+                            }
+
                             const formatted = formatCellDisplay(col.key, rawVal);
-                            const displayHtml = (isNameCol && searchQuery.trim())
-                                ? highlightQueryMatch(rawVal ?? '—', searchQuery.trim())
+                            const displayHtml = (!isMissing && isNameCol && searchQuery.trim())
+                                ? highlightQueryMatch(rawVal, searchQuery.trim())
                                 : formatted;
 
                             return `
-                                <td class="py-2.5 px-3 ${isNum ? 'text-right tabular-nums' : 'text-left'} ${
+                                <td ondblclick="startInlineCellEdit(event, ${row.id}, '${col.key}')"
+                                    title="Doble clic para editar esta celda"
+                                    class="py-2.5 px-3 align-middle ${isNum ? 'text-right tabular-nums' : 'text-left'} ${
                                     isPvCol
                                         ? (isSelected ? 'font-extrabold text-blue-800 bg-amber-200/50' : 'font-extrabold text-blue-700')
                                         : 'text-slate-800'
                                 }">
-                                    ${displayHtml}
+                                    <div class="inline-flex items-center gap-1.5 max-w-full ${isNum ? 'justify-end' : 'justify-start'}">
+                                        <span>${displayHtml}</span>
+                                        <button type="button" onclick="startInlineCellEdit(event, ${row.id}, '${col.key}')"
+                                            title="Editar celda"
+                                            class="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded hover:bg-blue-100 text-slate-400 hover:text-blue-700 transition-opacity shrink-0">
+                                            <i data-lucide="pencil" class="w-3 h-3"></i>
+                                        </button>
+                                    </div>
                                 </td>
                             `;
                         }).join('')}
@@ -1176,6 +1288,7 @@
         }
 
         function toggleRowSelection(rowId) {
+            if (editingCellState) return;
             if (selectedRowIds.has(rowId)) {
                 selectedRowIds.delete(rowId);
             } else {
@@ -1370,6 +1483,11 @@
                         ${rowsToPreview.slice(0, 35).map(row => {
                             const isSel = selectedRowIds.has(row.id);
                             const titleText = getRowProductName(doc, row);
+                            const pvRaw = row[doc.pvColumnKey];
+                            const pvBadgeHtml = isMissingCellValue(pvRaw)
+                                ? `<span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-mono font-bold shrink-0">${MISSING_CELL_PLACEHOLDER}</span>`
+                                : `<span class="px-2 py-0.5 rounded-md bg-blue-700 text-white text-[11px] font-extrabold shrink-0">${parseNumericCell(pvRaw).toFixed(2)} PV</span>`;
+
                             return `
                                 <div onclick="toggleRowSelection(${row.id})"
                                     class="cursor-pointer p-3 rounded-xl border transition-all ${
@@ -1377,15 +1495,11 @@
                                     }">
                                     <div class="flex items-start justify-between gap-2">
                                         <p class="text-xs font-extrabold text-slate-900">${escapeHtml(titleText)}</p>
-                                        ${row[doc.pvColumnKey] !== undefined ? `
-                                            <span class="px-2 py-0.5 rounded-md bg-blue-700 text-white text-[11px] font-extrabold shrink-0">
-                                                ${parseNumericCell(row[doc.pvColumnKey]).toFixed(2)} PV
-                                            </span>
-                                        ` : ''}
+                                        ${pvRaw !== undefined ? pvBadgeHtml : ''}
                                     </div>
                                     <div class="mt-2 grid grid-cols-2 gap-1.5 text-[11px]">
                                         ${visibleCols.filter(c => c.key !== nameKey && c.key !== doc.pvColumnKey).map(c => `
-                                            <div class="bg-slate-50 px-2 py-1 rounded-md border border-slate-100 flex justify-between gap-1">
+                                            <div class="bg-slate-50 px-2 py-1 rounded-md border border-slate-100 flex justify-between items-center gap-1">
                                                 <span class="text-slate-500 truncate">${escapeHtml(c.label)}:</span>
                                                 <span class="font-bold text-slate-800 shrink-0">${formatCellDisplay(c.key, row[c.key])}</span>
                                             </div>
@@ -1406,8 +1520,12 @@
                         <div class="divide-y divide-slate-100">
                             ${rowsToPreview.slice(0, 40).map((r, i) => {
                                 const label = getRowProductName(doc, r);
-                                const pricePart = r.distPrice !== undefined ? `S/${parseNumericCell(r.distPrice).toFixed(2)} • ` : '';
-                                const pvPart = `${parseNumericCell(r[doc.pvColumnKey]).toFixed(2)} PV`;
+                                const pricePart = r.distPrice !== undefined
+                                    ? (isMissingCellValue(r.distPrice) ? `${MISSING_CELL_PLACEHOLDER} • ` : `S/${parseNumericCell(r.distPrice).toFixed(2)} • `)
+                                    : '';
+                                const pvPart = isMissingCellValue(r[doc.pvColumnKey])
+                                    ? MISSING_CELL_PLACEHOLDER
+                                    : `${parseNumericCell(r[doc.pvColumnKey]).toFixed(2)} PV`;
                                 return `
                                     <div class="py-1.5 flex items-center justify-between gap-2">
                                         <span class="text-slate-700 truncate">${i + 1}. ${escapeHtml(label)}</span>
@@ -1421,7 +1539,7 @@
             } else if (previewMode === 'json') {
                 const exportData = rowsToPreview.map(row => {
                     const obj = {};
-                    visibleCols.forEach(c => { obj[c.label] = row[c.key]; });
+                    visibleCols.forEach(c => { obj[c.label] = normalizeCellFallback(row[c.key]); });
                     return obj;
                 });
                 container.innerHTML = `<pre class="text-[11px] font-mono bg-slate-900 text-emerald-300 p-3.5 rounded-xl overflow-x-auto">${escapeHtml(JSON.stringify(exportData, null, 2))}</pre>`;
@@ -1434,7 +1552,7 @@
         function buildCsvString(visibleCols, rows) {
             const header = visibleCols.map(c => `"${c.label.replace(/"/g, '""')}"`).join(',');
             const body = rows.map(r => visibleCols.map(c => {
-                const val = r[c.key] ?? '';
+                const val = normalizeCellFallback(r[c.key]);
                 return `"${String(val).replace(/"/g, '""')}"`;
             }).join(',')).join('\n');
             return `${header}\n${body}`;
@@ -1459,7 +1577,7 @@
                 : getFilteredTableRows();
             const data = rows.map(r => {
                 const o = {};
-                visibleCols.forEach(c => { o[c.label] = r[c.key]; });
+                visibleCols.forEach(c => { o[c.label] = normalizeCellFallback(r[c.key]); });
                 return o;
             });
             downloadBlob(JSON.stringify(data, null, 2), 'application/json', `${doc.id}.json`);
@@ -1596,7 +1714,7 @@
             const key = 'col_' + Date.now() + '_' + Math.floor(Math.random() * 100);
             doc.columns.push({ key, label, visible: true });
             doc.rows.forEach(r => {
-                if (r[key] === undefined) r[key] = '';
+                if (isMissingCellValue(r[key])) r[key] = MISSING_CELL_PLACEHOLDER;
             });
 
             input.value = '';
@@ -1628,7 +1746,7 @@
             fieldsWrap.innerHTML = doc.columns.map(col => `
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">${escapeHtml(col.label)}</label>
-                    <input type="text" data-col-key="${col.key}" placeholder="Ingresa ${escapeHtml(col.label)}"
+                    <input type="text" data-col-key="${col.key}" placeholder="Dejar vacío asigna '${MISSING_CELL_PLACEHOLDER}'"
                         class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium focus:outline-none focus:bg-white focus:border-blue-600">
                 </div>
             `).join('');
@@ -1649,7 +1767,8 @@
             const newRow = { id: Date.now() };
             document.querySelectorAll('#add-row-fields input[data-col-key]').forEach(inp => {
                 const k = inp.getAttribute('data-col-key');
-                newRow[k] = inp.value.trim();
+                const val = inp.value.trim();
+                newRow[k] = val === '' ? MISSING_CELL_PLACEHOLDER : val;
             });
             doc.rows.unshift(newRow);
             saveDocumentsToStorage();
@@ -1659,7 +1778,7 @@
         }
 
         // =====================================================================
-        // 9. MOTOR INTELIGENTE DE EXTRACCIÓN DE PDFs (SIN CATEGORÍA NI DESCRIPCIÓN)
+        // 9. MOTOR INTELIGENTE DE EXTRACCIÓN DE PDFs CON FALLBACK "date none"
         // =====================================================================
         function clusterPdfItemsIntoLines(items) {
             const valid = items
@@ -1759,11 +1878,11 @@
 
             const numericValues = decimalMatches.map(n => parseFloat(n.replace(',', '.')));
             const codeMatch = text.match(/\b([A-Z]{1,4}\d{2,5}[A-Z]?)\b/);
-            const code = codeMatch ? codeMatch[1] : '';
+            const code = codeMatch ? codeMatch[1] : MISSING_CELL_PLACEHOLDER;
 
             let descriptivePart = text;
-            if (code) {
-                descriptivePart = descriptivePart.replace(code, '').trim();
+            if (codeMatch) {
+                descriptivePart = descriptivePart.replace(codeMatch[1], '').trim();
             }
             const firstPriceIdx = descriptivePart.search(/(?:S\/\s*)?\d+[.,]\d{2}/);
             if (firstPriceIdx > 0) {
@@ -1772,15 +1891,15 @@
 
             if (descriptivePart.length < 2) return null;
 
-            let name = descriptivePart;
-            let unit = '';
-            let content = '';
+            let name = descriptivePart || MISSING_CELL_PLACEHOLDER;
+            let unit = MISSING_CELL_PLACEHOLDER;
+            let content = MISSING_CELL_PLACEHOLDER;
 
             const unitPattern = /\b(Botella|Bolsa|Caja|Frasco|Lata|Pack|Vaso|Taza|Tubo|Barra|Sobre|Paquete|Estuche|Unidad|Pote|Sachet)\b/i;
             const unitMatch = descriptivePart.match(unitPattern);
 
             if (unitMatch && unitMatch.index > 2) {
-                name = descriptivePart.slice(0, unitMatch.index).trim();
+                name = descriptivePart.slice(0, unitMatch.index).trim() || MISSING_CELL_PLACEHOLDER;
                 const afterUnit = descriptivePart.slice(unitMatch.index).trim();
 
                 const doubleUnitRegex = new RegExp(`^(${unitMatch[1]})\\s+(${unitMatch[1]}\\s*x\\s*.+)$`, 'i');
@@ -1791,19 +1910,19 @@
                 } else {
                     const partsByGap = afterUnit.split(/\s{2,}/);
                     if (partsByGap.length >= 2) {
-                        unit = partsByGap[0].trim();
-                        content = partsByGap.slice(1).join(' ').trim();
+                        unit = partsByGap[0].trim() || MISSING_CELL_PLACEHOLDER;
+                        content = partsByGap.slice(1).join(' ').trim() || MISSING_CELL_PLACEHOLDER;
                     } else {
-                        unit = unitMatch[1];
-                        content = afterUnit;
+                        unit = unitMatch[1] || MISSING_CELL_PLACEHOLDER;
+                        content = afterUnit || MISSING_CELL_PLACEHOLDER;
                     }
                 }
             }
 
-            let distPrice = 0;
-            let retailPrice = 0;
-            let sv = 0;
-            let pv = 0;
+            let distPrice = MISSING_CELL_PLACEHOLDER;
+            let retailPrice = MISSING_CELL_PLACEHOLDER;
+            let sv = MISSING_CELL_PLACEHOLDER;
+            let pv = MISSING_CELL_PLACEHOLDER;
 
             if (numericValues.length >= 4) {
                 distPrice = numericValues[numericValues.length - 4];
@@ -1893,18 +2012,24 @@
                                 : tok.str;
                         });
 
-                        const nonEmptyCount = headerCentroids.filter(hc => rowObj[hc.key]).length;
-                        if (nonEmptyCount >= 2) {
+                        const extractedCount = headerCentroids.filter(hc => rowObj[hc.key].trim() !== '').length;
+                        if (extractedCount >= 1) {
+                            // Completar columnas no extraídas con "date none" para mantener la alineación
+                            headerCentroids.forEach(hc => {
+                                if (!rowObj[hc.key] || rowObj[hc.key].trim() === '') {
+                                    rowObj[hc.key] = MISSING_CELL_PLACEHOLDER;
+                                }
+                            });
                             rawRows.push(rowObj);
                         }
                     } else {
                         const parts = line.text.split(/\s{2,}/).map(s => s.trim()).filter(Boolean);
-                        if (parts.length >= 2) {
+                        if (parts.length >= 1) {
                             const rowObj = {
                                 id: Date.now() + pIdx * 10000 + lIdx + Math.random()
                             };
                             parts.forEach((val, idx) => {
-                                rowObj[`col_${idx}`] = val;
+                                rowObj[`col_${idx}`] = val || MISSING_CELL_PLACEHOLDER;
                             });
                             rawRows.push(rowObj);
                         }
@@ -1924,6 +2049,15 @@
                 const label = headerCentroids[i]?.label || (i === 0 ? 'Nombre del Producto' : `Columna ${i + 1}`);
                 columns.push({ key, label, visible: true });
             }
+
+            // Rellenar cualquier columna faltante en filas más cortas con "date none"
+            rawRows.forEach(r => {
+                columns.forEach(c => {
+                    if (isMissingCellValue(r[c.key])) {
+                        r[c.key] = MISSING_CELL_PLACEHOLDER;
+                    }
+                });
+            });
 
             const pvCol = columns.find(c => /\bpv\b|punto/i.test(c.label)) || columns[columns.length - 1];
 
@@ -1988,24 +2122,16 @@
                     let createdDoc = null;
 
                     if (structuredRows.length >= 3) {
-                        const hasUnit = structuredRows.some(r => r.unit);
-                        const hasContent = structuredRows.some(r => r.content);
-                        const hasRetail = structuredRows.some(r => r.retailPrice > 0);
-                        const hasSv = structuredRows.some(r => r.sv > 0);
-
                         const columns = [
                             { key: 'code', label: 'Código de Producto', visible: false },
-                            { key: 'name', label: 'Nombre del Producto', visible: true }
+                            { key: 'name', label: 'Nombre del Producto', visible: true },
+                            { key: 'unit', label: 'Unidad de medida', visible: false },
+                            { key: 'content', label: 'Contenido', visible: false },
+                            { key: 'distPrice', label: 'Precio Distribuidor (Incluido IGV)', visible: true },
+                            { key: 'retailPrice', label: 'Precio Menudeo (Incluido IGV)', visible: true },
+                            { key: 'sv', label: 'SV', visible: true },
+                            { key: 'pv', label: 'PV', visible: true }
                         ];
-
-                        if (hasUnit) columns.push({ key: 'unit', label: 'Unidad de medida', visible: false });
-                        if (hasContent) columns.push({ key: 'content', label: 'Contenido', visible: false });
-
-                        columns.push({ key: 'distPrice', label: 'Precio Distribuidor (Incluido IGV)', visible: true });
-
-                        if (hasRetail) columns.push({ key: 'retailPrice', label: 'Precio Menudeo (Incluido IGV)', visible: true });
-                        if (hasSv) columns.push({ key: 'sv', label: 'SV', visible: true });
-                        columns.push({ key: 'pv', label: 'PV', visible: true });
 
                         createdDoc = {
                             id: 'pdf-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
@@ -2025,7 +2151,9 @@
                         const flatLines = allPagesLines.flat().map((l, idx) => ({
                             id: Date.now() + idx,
                             lineNumber: idx + 1,
-                            name: l.text
+                            name: l.text || MISSING_CELL_PLACEHOLDER,
+                            distPrice: MISSING_CELL_PLACEHOLDER,
+                            pv: MISSING_CELL_PLACEHOLDER
                         }));
                         createdDoc = {
                             id: 'pdf-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
@@ -2033,18 +2161,22 @@
                             fileName: file.name,
                             uploadedAt: new Date().toLocaleString('es-PE'),
                             isBuiltIn: false,
-                            pvColumnKey: 'lineNumber',
+                            pvColumnKey: 'pv',
                             columns: [
                                 { key: 'lineNumber', label: 'N° Línea', visible: true },
-                                { key: 'name', label: 'Nombre del Producto', visible: true }
+                                { key: 'name', label: 'Nombre del Producto', visible: true },
+                                { key: 'distPrice', label: 'Precio Distribuidor (Incluido IGV)', visible: true },
+                                { key: 'pv', label: 'PV', visible: true }
                             ],
                             rows: flatLines
                         };
                     }
 
+                    ensureDocumentIntegrity(createdDoc);
                     documents.unshift(createdDoc);
                     activeDocId = createdDoc.id;
                     selectedRowIds.clear();
+                    editingCellState = null;
                     clearSearchFilter();
                 } catch (err) {
                     console.error('Error leyendo PDF:', err);
@@ -2057,7 +2189,7 @@
             refreshActiveView();
             renderUploadedDocsPage();
             const active = getActiveDocument();
-            showToast(`PDF cargado: ${active.rows.length} filas y ${active.columns.length} columnas`);
+            showToast(`PDF cargado: ${active.rows.length} filas (campos vacíos marcados como "date none")`);
         }
 
         function renderUploadedDocsPage() {
@@ -2109,6 +2241,7 @@
         function openDocumentInTable(docId) {
             activeDocId = docId;
             selectedRowIds.clear();
+            editingCellState = null;
             clearSearchFilter();
             refreshActiveView();
             navigateToPage('main');
@@ -2123,6 +2256,7 @@
             if (activeDocId === docId) {
                 activeDocId = documents[0].id;
                 selectedRowIds.clear();
+                editingCellState = null;
                 clearSearchFilter();
             }
             saveDocumentsToStorage();
