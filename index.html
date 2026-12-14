@@ -2,1852 +2,1960 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gestor PDF y Tablas de Precios — Sistema de Ventas HYO</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <!-- PDF.js para extracción real de texto y renderizado en canvas -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <script>
-    if (window.pdfjsLib) {
-      pdfjsLib.GlobalWorkerOptions.workerSrc =
-        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-    }
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ["Inter", "system-ui", "-apple-system", "sans-serif"],
-          },
-        },
-      },
-    };
-  </script>
-  <style>
-    /* Encabezado azul fijo mientras las filas del cuerpo suben y bajan */
-    .table-scroll-container {
-      max-height: 62vh;
-      overflow-y: auto;
-      overflow-x: auto;
-      position: relative;
-    }
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sistema de ventas hyo — Gestión de Listas de Precios DXN & PDF</title>
 
-    .sticky-blue-table thead th {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background-color: #1d4ed8;
-      color: #ffffff;
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
-      user-select: none;
-    }
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- PDF.js CDN para lectura y extracción de texto de PDFs -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <!-- Tesseract.js CDN para OCR de DNI -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
-    /* Resaltado de fila completa cuando está seleccionada */
-    tr.row-selected td {
-      background-color: #fef3c7 !important;
-      color: #78350f;
-      border-top-color: #f59e0b;
-      border-bottom-color: #f59e0b;
-    }
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        };
+        if (window.pdfjsLib) {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+    </script>
 
-    tr.row-selected td:first-child {
-      box-shadow: inset 4px 0 0 #d97706;
-    }
-
-    /* Scrollbar sutil */
-    ::-webkit-scrollbar {
-      width: 8px;
-      height: 8px;
-    }
-    ::-webkit-scrollbar-track {
-      background: #f1f5f9;
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #cbd5e1;
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: #94a3b8;
-    }
-  </style>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Scrollbars limpios para tabla y sugerencias */
+        .custom-scroll::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 9999px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* Cabecera azul fijada con sombra sutil al hacer scroll */
+        thead.sticky-blue-header th {
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            background-color: #1d4ed8; /* blue-700 */
+            color: #ffffff;
+            box-shadow: 0 2px 4px -1px rgba(15, 23, 42, 0.15);
+        }
+    </style>
 </head>
-<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
 
-  <!-- Barra superior de navegación -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-blue-700 text-white flex items-center justify-center font-extrabold text-sm shadow-sm">
-          HYO
-        </div>
-        <div>
-          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">
-            Sistema de Ventas HYO — Tablas PDF
-          </h1>
-          <p class="text-xs text-slate-500">
-            Exclusión de columnas marcadas, cabecera azul fija y documentos por encabezado
-          </p>
-        </div>
-      </div>
+    <!-- BARRA SUPERIOR DE NAVEGACIÓN -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-2xs">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <!-- Identidad del sistema -->
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-blue-700 text-white flex items-center justify-center shadow-xs shrink-0">
+                    <i data-lucide="layers" class="w-5 h-5"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight truncate">Sistema de ventas hyo</h1>
+                        <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                            DXN Perú & PDF
+                        </span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 truncate">Gestión de listas de precios, cálculo de PV y captura DNI</p>
+                </div>
+            </div>
 
-      <!-- Pestañas de navegación -->
-      <nav class="flex items-center gap-1.5 sm:gap-2 bg-slate-100 p-1 rounded-xl">
-        <button
-          id="nav-workspace"
-          type="button"
-          onclick="switchView('workspace')"
-          class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-2 bg-blue-700 text-white shadow-xs"
-        >
-          <span>Tabla y PDF</span>
-        </button>
-        <button
-          id="nav-documents"
-          type="button"
-          onclick="switchView('documents')"
-          class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-2 text-slate-600 hover:text-slate-900"
-        >
-          <span>Documentos subidos</span>
-          <span id="doc-count-badge" class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-blue-100 text-blue-800">
-            0
-          </span>
-        </button>
-        <button
-          id="nav-dni"
-          type="button"
-          onclick="switchView('dni')"
-          class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-2 text-slate-600 hover:text-slate-900"
-        >
-          <span>Captura DNI</span>
-        </button>
-      </nav>
+            <!-- Navegación multipágina -->
+            <nav class="flex items-center gap-1.5 sm:gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200/80">
+                <button type="button" onclick="navigateToPage('main')" id="nav-btn-main"
+                    class="px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all bg-white text-blue-700 shadow-2xs">
+                    <i data-lucide="table-2" class="w-4 h-4"></i>
+                    <span>Tabla & Precios</span>
+                </button>
+                <button type="button" onclick="navigateToPage('docs')" id="nav-btn-docs"
+                    class="px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-600 hover:text-slate-900">
+                    <i data-lucide="folder-open" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Documentos subidos</span>
+                    <span class="sm:hidden">Docs</span>
+                    <span id="docs-count-badge" class="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-blue-600 text-white">1</span>
+                </button>
+                <button type="button" onclick="navigateToPage('dni')" id="nav-btn-dni"
+                    class="px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-600 hover:text-slate-900">
+                    <i data-lucide="scan-line" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Capturar dato desde DNI</span>
+                    <span class="sm:hidden">DNI</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 space-y-5">
+
+        <!-- ===================================================================== -->
+        <!-- PÁGINA 1: VISTA PRINCIPAL (TABLA, BÚSQUEDA CON ALTERNATIVAS Y PREVIEW) -->
+        <!-- ===================================================================== -->
+        <section id="page-main" class="space-y-5">
+
+            <!-- Tarjeta de cabecera del documento activo y acciones -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-4">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div class="space-y-1 min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <i data-lucide="file-check-2" class="w-3.5 h-3.5"></i>
+                                Documento Activo
+                            </span>
+                            <span id="active-doc-meta" class="text-xs text-slate-500 font-medium">51 productos • Catálogo Oficial</span>
+                        </div>
+                        <h2 id="active-doc-title" class="text-sm sm:text-base font-extrabold text-slate-900 leading-snug">
+                            Lista de precios de Distribuidor Independiente (PERÚ) — Efectivo desde el 1ro de Setiembre del 2026 — Alimentos y Bebidas
+                        </h2>
+                    </div>
+
+                    <!-- Botones de acción del documento -->
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <label class="cursor-pointer px-3.5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold flex items-center gap-2 shadow-2xs transition-colors">
+                            <i data-lucide="file-up" class="w-4 h-4"></i>
+                            <span>Subir PDF</span>
+                            <input type="file" id="pdf-upload-input" accept="application/pdf" multiple onchange="handlePdfUpload(event)" class="hidden">
+                        </label>
+
+                        <button type="button" onclick="openColumnModal()"
+                            class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-bold flex items-center gap-2 transition-colors">
+                            <i data-lucide="columns-3" class="w-4 h-4 text-blue-700"></i>
+                            <span>Editar Columnas</span>
+                        </button>
+
+                        <button type="button" onclick="openAddRowModal()"
+                            class="px-3.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold flex items-center gap-1.5 transition-colors">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>Fila</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- BARRA DE BÚSQUEDA CON DESPLEGABLE DE ALTERNATIVAS EN TIEMPO REAL -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start pt-1 border-t border-slate-100">
+                    <div class="lg:col-span-8 relative" id="search-autocomplete-wrapper">
+                        <label for="table-search-input" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                            Buscar producto o valor (escribe para ver alternativas desplegables)
+                        </label>
+                        <div class="relative">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                            <input type="text" id="table-search-input"
+                                autocomplete="off"
+                                oninput="handleSearchInput(this.value)"
+                                onfocus="handleSearchFocus()"
+                                onkeydown="handleSearchKeydown(event)"
+                                placeholder="Ej. Morinzhi, Lingzhi, Cocozhi, Spirulina, 87.00..."
+                                class="w-full pl-10 pr-24 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition-all">
+
+                            <div class="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                                <span id="search-match-pill" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-md bg-blue-100 text-blue-700">0</span>
+                                <button type="button" id="clear-search-btn" onclick="clearSearchFilter()" title="Limpiar búsqueda"
+                                    class="hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors">
+                                    <i data-lucide="x" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- DESPLEGABLE FLOTANTE DE ALTERNATIVAS DE BÚSQUEDA -->
+                        <div id="search-suggestions-dropdown"
+                            class="hidden absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-xl z-30 overflow-hidden">
+                            <div class="px-3.5 py-2 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between text-[11px] text-slate-500 font-semibold">
+                                <span id="suggestions-header-label">Alternativas coincidentes</span>
+                                <span class="hidden sm:inline">↑↓ navegar • Enter elegir • Esc cerrar</span>
+                            </div>
+                            <ul id="search-suggestions-list" class="max-h-72 overflow-y-auto divide-y divide-slate-100 custom-scroll"></ul>
+                        </div>
+
+                        <!-- Chip indicador cuando se eligió una alternativa específica -->
+                        <div id="active-suggestion-banner" class="hidden mt-2 flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-800">
+                            <div class="flex items-center gap-1.5 truncate">
+                                <i data-lucide="filter" class="w-3.5 h-3.5 text-blue-600 shrink-0"></i>
+                                <span>Alternativa seleccionada: <strong id="active-suggestion-text"></strong></span>
+                            </div>
+                            <button type="button" onclick="clearSearchFilter()" class="text-[11px] font-bold text-blue-700 hover:underline shrink-0">
+                                Mostrar todos
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Selector rápido de columna PV / Puntos para suma -->
+                    <div class="lg:col-span-4">
+                        <label for="pv-column-selector" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                            Columna de Puntos (PV) a sumar
+                        </label>
+                        <div class="flex items-center gap-2">
+                            <select id="pv-column-selector" onchange="handlePvColumnChange(this.value)"
+                                class="w-full py-2.5 px-3 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-blue-600">
+                            </select>
+                            <button type="button" onclick="selectAllVisibleRows()" title="Seleccionar todas las filas visibles"
+                                class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold whitespace-nowrap border border-slate-200">
+                                Sel. Todo
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- GRID PRINCIPAL: TABLA A LA IZQUIERDA Y PANEL DE VISTA PREVIA A LA DERECHA -->
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+
+                <!-- COLUMNA IZQUIERDA (7 cols): TABLA CON CABECERA AZUL STICKY + PANEL FILAS SELECCIONADAS Y SUMA PV -->
+                <div class="xl:col-span-7 space-y-4">
+
+                    <!-- CONTENEDOR DE TABLA CON CABECERA AZUL FIJA -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+                        <div class="max-h-[480px] overflow-auto custom-scroll relative">
+                            <table class="w-full text-left border-collapse text-xs sm:text-[13px]">
+                                <thead id="price-table-head" class="sticky-blue-header">
+                                    <!-- Renderizado dinámicamente -->
+                                </thead>
+                                <tbody id="price-table-body" class="divide-y divide-slate-100">
+                                    <!-- Renderizado dinámicamente -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- PANEL DE FILAS SELECCIONADAS Y SUMA AUTOMÁTICA DE "PV" DEBAJO -->
+                    <div id="selection-summary-card" class="bg-white rounded-2xl border-2 border-blue-200 p-4 sm:p-5 shadow-sm space-y-3 transition-all">
+                        <!-- Cabecera: Filas seleccionadas -->
+                        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+                            <div class="flex items-center gap-2">
+                                <span class="w-8 h-8 rounded-xl bg-blue-700 text-white flex items-center justify-center font-extrabold text-xs">
+                                    <i data-lucide="check-square" class="w-4 h-4"></i>
+                                </span>
+                                <div>
+                                    <h3 class="text-sm font-extrabold text-slate-900">
+                                        Filas seleccionadas: <span id="selected-rows-count" class="text-blue-700">0</span>
+                                    </h3>
+                                    <p class="text-[11px] text-slate-500">Haz clic en cualquier fila de la tabla para seleccionar o quitar</p>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="copySelectedSummary()" id="btn-copy-selection" disabled
+                                    class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-800 text-xs font-bold flex items-center gap-1.5 transition-colors">
+                                    <i data-lucide="copy" class="w-3.5 h-3.5 text-blue-700"></i>
+                                    <span>Copiar</span>
+                                </button>
+                                <button type="button" onclick="clearRowSelection()" id="btn-clear-selection" disabled
+                                    class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 disabled:opacity-40 text-rose-700 border border-rose-200 text-xs font-bold flex items-center gap-1 transition-colors">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                    <span>Limpiar</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- BLOQUE DESTACADO DE SUMA DE "PV" DEBAJO DE FILAS SELECCIONADAS -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <!-- Suma Principal PV -->
+                            <div class="sm:col-span-1 bg-gradient-to-br from-blue-700 to-blue-800 text-white rounded-xl p-3.5 shadow-xs flex flex-col justify-between">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-blue-100">Suma Total PV</span>
+                                    <span class="px-1.5 py-0.5 rounded-md bg-white/15 text-[10px] font-extrabold" id="pv-col-badge">PV</span>
+                                </div>
+                                <div class="mt-1.5 flex items-baseline gap-1.5">
+                                    <span id="selected-pv-sum" class="text-2xl sm:text-3xl font-extrabold tracking-tight">0.00</span>
+                                    <span class="text-xs font-bold text-blue-200">PV</span>
+                                </div>
+                            </div>
+
+                            <!-- Suma Secundaria SV -->
+                            <div class="bg-emerald-50/80 border border-emerald-200 rounded-xl p-3.5 flex flex-col justify-between">
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Suma SV Seleccionado</span>
+                                <div class="mt-1.5 flex items-baseline gap-1.5">
+                                    <span id="selected-sv-sum" class="text-xl font-extrabold text-emerald-900">0.00</span>
+                                    <span class="text-xs font-bold text-emerald-700">SV</span>
+                                </div>
+                            </div>
+
+                            <!-- Suma Secundaria Importe S/ -->
+                            <div class="bg-amber-50/80 border border-amber-200 rounded-xl p-3.5 flex flex-col justify-between">
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-amber-800">Total Importe (S/)</span>
+                                <div class="mt-1.5 flex items-baseline gap-1">
+                                    <span class="text-xs font-bold text-amber-800">S/</span>
+                                    <span id="selected-price-sum" class="text-xl font-extrabold text-amber-950">0.00</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Lista compacta de ítems seleccionados -->
+                        <div id="selected-items-pills" class="hidden pt-1 flex flex-wrap gap-1.5 max-h-28 overflow-y-auto custom-scroll"></div>
+                    </div>
+                </div>
+
+                <!-- COLUMNA DERECHA (5 cols): PANEL DE VISTA PREVIA Y EXPORTACIÓN -->
+                <div class="xl:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden sticky top-20">
+                    <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="eye" class="w-4 h-4 text-blue-700"></i>
+                            <span class="text-xs font-extrabold text-slate-900 uppercase tracking-wide">Vista Previa</span>
+                        </div>
+
+                        <!-- Selector de modo de vista previa -->
+                        <div class="flex items-center gap-1 bg-slate-200/70 p-0.5 rounded-lg text-[11px] font-bold">
+                            <button type="button" onclick="setPreviewMode('cards')" id="prev-tab-cards"
+                                class="px-2.5 py-1 rounded-md bg-white text-blue-700 shadow-2xs transition-all">Tarjetas</button>
+                            <button type="button" onclick="setPreviewMode('doc')" id="prev-tab-doc"
+                                class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition-all">Documento</button>
+                            <button type="button" onclick="setPreviewMode('json')" id="prev-tab-json"
+                                class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition-all">JSON</button>
+                            <button type="button" onclick="setPreviewMode('csv')" id="prev-tab-csv"
+                                class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition-all">CSV</button>
+                        </div>
+                    </div>
+
+                    <!-- Contenedor dinámico de vista previa -->
+                    <div id="preview-content-area" class="p-4 max-h-[450px] overflow-auto custom-scroll bg-slate-50/40">
+                        <!-- Renderizado dinámicamente -->
+                    </div>
+
+                    <!-- Acciones de exportación -->
+                    <div class="px-4 py-3 bg-white border-t border-slate-200 flex items-center justify-between gap-2">
+                        <span id="preview-footer-info" class="text-[11px] font-medium text-slate-500">Mostrando 51 registros</span>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="exportActiveDocCSV()"
+                                class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors">
+                                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+                                <span>CSV</span>
+                            </button>
+                            <button type="button" onclick="exportActiveDocJSON()"
+                                class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 transition-colors">
+                                <i data-lucide="file-code-2" class="w-3.5 h-3.5"></i>
+                                <span>JSON</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- PÁGINA 2: DOCUMENTOS SUBIDOS                                          -->
+        <!-- ===================================================================== -->
+        <section id="page-docs" class="hidden space-y-5">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Documentos subidos y listas de precios</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">
+                        Cada archivo PDF subido se guarda automáticamente con el nombre de referencia extraído de su cabecera y sus columnas personalizadas.
+                    </p>
+                </div>
+                <label class="cursor-pointer px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-2xs shrink-0">
+                    <i data-lucide="file-plus-2" class="w-4 h-4"></i>
+                    <span>Subir nuevo PDF</span>
+                    <input type="file" accept="application/pdf" multiple onchange="handlePdfUpload(event)" class="hidden">
+                </label>
+            </div>
+
+            <div id="uploaded-docs-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Renderizado dinámicamente -->
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- PÁGINA 3: CAPTURAR DATO DESDE DNI (AZUL / AMARILLO + CÁMARA + OCR)    -->
+        <!-- ===================================================================== -->
+        <section id="page-dni" class="hidden space-y-5">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                            <i data-lucide="id-card" class="w-5 h-5 text-blue-700"></i>
+                            <span>Capturar dato desde DNI (Perú)</span>
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-0.5">
+                            Selecciona obligatoriamente el tipo de DNI antes de usar la cámara o cargar la imagen para extraer datos mediante OCR.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Paso 1: Selector obligatorio DNI Azul o DNI Amarillo -->
+                <div class="space-y-2">
+                    <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-700">
+                        1. Tipo de Documento Nacional de Identidad <span class="text-rose-600">* (Obligatorio)</span>
+                    </label>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <button type="button" onclick="selectDniType('azul')" id="btn-dni-azul"
+                            class="p-4 rounded-2xl border-2 border-slate-200 hover:border-blue-500 bg-slate-50 text-left transition-all flex items-center gap-3.5">
+                            <div class="w-11 h-11 rounded-xl bg-sky-600 text-white flex items-center justify-center font-extrabold text-xs shrink-0">
+                                AZUL
+                            </div>
+                            <div>
+                                <p class="text-sm font-extrabold text-slate-900">DNI Azul (Mayor de edad)</p>
+                                <p class="text-[11px] text-slate-500">Documento estándar de 8 dígitos para adultos</p>
+                            </div>
+                        </button>
+
+                        <button type="button" onclick="selectDniType('amarillo')" id="btn-dni-amarillo"
+                            class="p-4 rounded-2xl border-2 border-slate-200 hover:border-amber-500 bg-slate-50 text-left transition-all flex items-center gap-3.5">
+                            <div class="w-11 h-11 rounded-xl bg-amber-400 text-amber-950 flex items-center justify-center font-extrabold text-xs shrink-0">
+                                AMARILLO
+                            </div>
+                            <div>
+                                <p class="text-sm font-extrabold text-slate-900">DNI Amarillo (Menor de edad)</p>
+                                <p class="text-[11px] text-slate-500">Documento de identidad para menores de 18 años</p>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Paso 2: Captura por cámara o subida de imagen -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                    <div class="lg:col-span-6 space-y-3">
+                        <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-700">
+                            2. Captura de Imagen (Cámara o Galería)
+                        </label>
+
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="startDniCamera()"
+                                class="px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold flex items-center gap-2 transition-colors">
+                                <i data-lucide="camera" class="w-4 h-4"></i>
+                                <span>Abrir Cámara</span>
+                            </button>
+                            <button type="button" id="btn-snap-dni" onclick="captureDniPhoto()"
+                                class="hidden px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-2 transition-colors">
+                                <i data-lucide="aperture" class="w-4 h-4"></i>
+                                <span>Tomar Foto</span>
+                            </button>
+                            <button type="button" id="btn-stop-dni" onclick="stopDniCamera()"
+                                class="hidden px-3 py-2.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold">
+                                Cerrar Cámara
+                            </button>
+                            <label class="cursor-pointer px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-bold flex items-center gap-2 transition-colors">
+                                <i data-lucide="image-plus" class="w-4 h-4 text-blue-700"></i>
+                                <span>Subir Imagen DNI</span>
+                                <input type="file" id="dni-file-input" accept="image/*" onchange="handleDniImageFile(event)" class="hidden">
+                            </label>
+                        </div>
+
+                        <!-- Visor de cámara / vista previa de imagen -->
+                        <div class="relative rounded-2xl border-2 border-dashed border-slate-300 bg-slate-900/5 min-h-[240px] flex items-center justify-center overflow-hidden">
+                            <video id="dni-video" autoplay playsinline class="hidden w-full max-h-72 object-contain bg-black"></video>
+                            <canvas id="dni-canvas" class="hidden"></canvas>
+                            <img id="dni-preview-img" src="" alt="Vista previa DNI" class="hidden w-full max-h-72 object-contain">
+                            <div id="dni-placeholder" class="text-center p-6 text-slate-400 space-y-2">
+                                <i data-lucide="scan" class="w-10 h-10 mx-auto text-slate-400"></i>
+                                <p class="text-xs font-semibold text-slate-600">Selecciona DNI Azul o Amarillo y captura o sube la foto</p>
+                            </div>
+                        </div>
+
+                        <!-- Barra de progreso OCR -->
+                        <div id="dni-ocr-progress-wrap" class="hidden bg-blue-50 border border-blue-200 rounded-xl p-3 space-y-1.5">
+                            <div class="flex items-center justify-between text-xs font-bold text-blue-800">
+                                <span id="dni-ocr-status">Analizando texto del DNI...</span>
+                                <span id="dni-ocr-percent">0%</span>
+                            </div>
+                            <div class="w-full h-2 bg-blue-200 rounded-full overflow-hidden">
+                                <div id="dni-ocr-bar" class="h-full bg-blue-700 transition-all duration-200" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Paso 3: Datos extraídos editables -->
+                    <div class="lg:col-span-6 bg-slate-50 rounded-2xl border border-slate-200 p-4 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">3. Datos extraídos del DNI</h3>
+                            <span id="dni-selected-type-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-600">
+                                Sin tipo seleccionado
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                            <div>
+                                <label class="block font-semibold text-slate-600 mb-1">Número de DNI (8 dígitos)</label>
+                                <input type="text" id="dni-field-number" maxlength="8" placeholder="Ej. 45891234"
+                                    class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-bold text-slate-900 focus:outline-none focus:border-blue-600">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-600 mb-1">Tipo DNI</label>
+                                <input type="text" id="dni-field-type" readonly placeholder="Azul / Amarillo"
+                                    class="w-full px-3 py-2 bg-slate-100 border border-slate-200 rounded-xl font-bold text-slate-700">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-600 mb-1">Apellido Paterno</label>
+                                <input type="text" id="dni-field-paterno" placeholder="Apellido paterno"
+                                    class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold text-slate-900 focus:outline-none focus:border-blue-600">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-600 mb-1">Apellido Materno</label>
+                                <input type="text" id="dni-field-materno" placeholder="Apellido materno"
+                                    class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold text-slate-900 focus:outline-none focus:border-blue-600">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block font-semibold text-slate-600 mb-1">Nombres</label>
+                                <input type="text" id="dni-field-names" placeholder="Nombres completos"
+                                    class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold text-slate-900 focus:outline-none focus:border-blue-600">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-600 mb-1">Fecha de Nacimiento</label>
+                                <input type="text" id="dni-field-birth" placeholder="DD/MM/AAAA"
+                                    class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold text-slate-900 focus:outline-none focus:border-blue-600">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-600 mb-1">Sexo</label>
+                                <input type="text" id="dni-field-sex" placeholder="M / F"
+                                    class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold text-slate-900 focus:outline-none focus:border-blue-600">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Texto bruto detectado por OCR</label>
+                            <textarea id="dni-raw-ocr" rows="3" placeholder="Aquí aparecerá el texto reconocido del DNI..."
+                                class="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-[11px] font-mono text-slate-600 focus:outline-none"></textarea>
+                        </div>
+
+                        <div class="flex flex-wrap justify-end gap-2 pt-1">
+                            <button type="button" onclick="copyDniData()"
+                                class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold flex items-center gap-1.5">
+                                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                <span>Copiar Datos DNI</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 1: GESTIÓN DE COLUMNAS INDEPENDIENTE POR DOCUMENTO              -->
+    <!-- ===================================================================== -->
+    <div id="column-manager-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                    <h3 class="text-base font-extrabold text-slate-900">Gestionar Columnas del Documento</h3>
+                    <p class="text-xs text-slate-500">Activa, oculta, renombra, reordena o agrega nuevas columnas</p>
+                </div>
+                <button type="button" onclick="closeColumnModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Formulario para agregar nueva columna -->
+            <form onsubmit="addCustomColumn(event)" class="flex gap-2">
+                <input type="text" id="new-column-label" required placeholder="Nombre de nueva columna (ej. Observación, Stock)..."
+                    class="flex-1 px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium focus:outline-none focus:bg-white focus:border-blue-600">
+                <button type="submit" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold shrink-0">
+                    + Agregar
+                </button>
+            </form>
+
+            <!-- Lista de columnas del documento activo -->
+            <div id="columns-modal-list" class="flex-1 overflow-y-auto space-y-2 pr-1 custom-scroll">
+                <!-- Renderizado dinámicamente -->
+            </div>
+
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                <button type="button" onclick="resetDefaultDxnColumns()" class="text-xs font-bold text-blue-700 hover:underline">
+                    Restaurar columnas por defecto
+                </button>
+                <button type="button" onclick="closeColumnModal()" class="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">
+                    Listo
+                </button>
+            </div>
+        </div>
     </div>
-  </header>
 
-  <!-- Contenedor de notificaciones tipo toast -->
-  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm"></div>
-
-  <!-- Contenido principal -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
-
-    <!-- ========================================================= -->
-    <!-- VISTA 1: ESPACIO DE TRABAJO (TABLA LIMPIA + PDF + PREVIEW) -->
-    <!-- ========================================================= -->
-    <section id="view-workspace" class="space-y-6">
-
-      <!-- Barra de carga de PDF, referencia visual y acciones -->
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-4">
-        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div class="space-y-1">
-            <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-purple-50 text-purple-800 border border-purple-200 text-xs font-semibold">
-              <span>Referencia visual 1000055166.jpg: excluidas Unidad de medida, Contenido y Precio Menudeo</span>
+    <!-- ===================================================================== -->
+    <!-- MODAL 2: AGREGAR NUEVA FILA AL DOCUMENTO ACTIVO                       -->
+    <!-- ===================================================================== -->
+    <div id="add-row-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="text-base font-extrabold text-slate-900">Agregar Nueva Fila</h3>
+                <button type="button" onclick="closeAddRowModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
             </div>
-            <h2 id="active-doc-header-ref" class="text-lg sm:text-xl font-extrabold text-slate-900 pt-1">
-              Lista de precios de Distribuidor Independiente (PERÚ) — Alimentos y Bebidas
-            </h2>
-            <p id="active-doc-meta" class="text-xs text-slate-500">
-              Efectivo desde el 1ro de Setiembre del 2026 · Archivo: DXN_Peru_Alimentos_Bebidas_Set2026.pdf
-            </p>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2">
-            <label class="cursor-pointer px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-semibold shadow-xs transition inline-flex items-center gap-2">
-              <span>Subir archivo PDF</span>
-              <input id="pdf-file-input" type="file" accept="application/pdf,.pdf" class="hidden" onchange="handlePdfUpload(event)" />
-            </label>
-
-            <button
-              type="button"
-              onclick="openColumnsModal()"
-              class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-semibold border border-slate-200 transition"
-            >
-              Editar / Eliminar columnas
-            </button>
-
-            <button
-              type="button"
-              onclick="exportActiveCSV()"
-              class="px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-xs transition"
-            >
-              Exportar CSV
-            </button>
-
-            <button
-              type="button"
-              onclick="exportActiveJSON()"
-              class="px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold shadow-xs transition"
-            >
-              Exportar JSON
-            </button>
-          </div>
+            <form id="add-row-form" onsubmit="saveNewRow(event)" class="space-y-3">
+                <div id="add-row-fields" class="space-y-3"></div>
+                <div class="pt-2 flex gap-2">
+                    <button type="button" onclick="closeAddRowModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Cancelar</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold">Guardar Fila</button>
+                </div>
+            </form>
         </div>
-
-        <!-- Chips de columnas activas vs excluidas -->
-        <div class="pt-3 border-t border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="font-semibold text-slate-600 mr-1">Columnas incluidas:</span>
-            <span id="included-columns-chips" class="flex flex-wrap gap-1.5"></span>
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="font-semibold text-purple-700 mr-1">Resaltadas / Excluidas:</span>
-            <span id="excluded-columns-chips" class="flex flex-wrap gap-1.5"></span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Barra de búsqueda y control de selección -->
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div class="relative flex-1">
-          <input
-            id="table-search-input"
-            type="text"
-            oninput="renderActiveTable()"
-            placeholder="Buscar por código, nombre del producto, precio distribuidor, SV o PV..."
-            class="w-full pl-4 pr-10 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
-          />
-          <button
-            type="button"
-            onclick="clearSearchInput()"
-            title="Limpiar búsqueda"
-            class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs font-bold px-1.5 py-0.5"
-          >
-            ✕
-          </button>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
-          <span id="selection-counter" class="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 font-semibold">
-            0 filas seleccionadas
-          </span>
-          <button
-            type="button"
-            onclick="clearSelectedRows()"
-            class="px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 font-semibold transition"
-          >
-            Quitar selección
-          </button>
-        </div>
-      </div>
-
-      <!-- Tabla principal con encabezado azul fijo (position: sticky; top: 0; z-index: 20) -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
-        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <span class="w-2.5 h-2.5 rounded-full bg-blue-700"></span>
-            <h3 class="text-sm font-bold text-slate-800">
-              Datos Limpios Extraídos (Encabezado Azul Fijo)
-            </h3>
-          </div>
-          <span id="rows-count-label" class="text-xs font-medium text-slate-500">Mostrando 0 registros</span>
-        </div>
-
-        <div class="table-scroll-container">
-          <table class="sticky-blue-table w-full text-left border-collapse text-xs sm:text-sm">
-            <thead id="clean-table-head"></thead>
-            <tbody id="clean-table-body" class="divide-y divide-slate-200"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- Panel inferior: Vista previa del PDF en Canvas + Vista previa en vivo (Tarjetas / JSON / CSV) -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-
-        <!-- Vista previa del PDF en canvas -->
-        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-4">
-          <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
-            <div>
-              <h3 class="text-sm sm:text-base font-bold text-slate-900">Vista previa del PDF (Canvas)</h3>
-              <p class="text-xs text-slate-500">Renderizado visual del documento cargado</p>
-            </div>
-            <div id="pdf-page-controls" class="hidden items-center gap-1.5">
-              <button
-                type="button"
-                onclick="changePdfPage(-1)"
-                class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-bold"
-              >
-                ◀
-              </button>
-              <span id="pdf-page-indicator" class="text-xs font-semibold text-slate-700 px-1.5">1 / 1</span>
-              <button
-                type="button"
-                onclick="changePdfPage(1)"
-                class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-bold"
-              >
-                ▶
-              </button>
-            </div>
-          </div>
-
-          <div class="bg-slate-100 rounded-xl border border-slate-200 p-3 flex flex-col items-center justify-center min-h-[300px] overflow-auto">
-            <canvas id="pdf-preview-canvas" class="max-w-full h-auto rounded-lg shadow-sm bg-white"></canvas>
-            <div id="pdf-canvas-fallback" class="text-center space-y-2 py-8 px-4">
-              <p class="text-xs sm:text-sm font-bold text-slate-700">
-                Lista de precios de Distribuidor Independiente (PERÚ)
-              </p>
-              <p class="text-xs text-slate-500 max-w-xs mx-auto">
-                Sube cualquier archivo PDF para renderizar sus páginas aquí y extraer sus columnas automáticamente.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Vista previa en vivo de datos (Tarjetas / JSON / CSV) -->
-        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-            <div>
-              <h3 class="text-sm sm:text-base font-bold text-slate-900">Vista previa en vivo de datos</h3>
-              <p class="text-xs text-slate-500">Refleja los filtros, columnas activas y filas seleccionadas</p>
-            </div>
-
-            <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
-              <button
-                id="preview-tab-cards"
-                type="button"
-                onclick="setLivePreviewMode('cards')"
-                class="px-3 py-1.5 rounded-lg bg-blue-700 text-white transition"
-              >
-                Tarjetas
-              </button>
-              <button
-                id="preview-tab-json"
-                type="button"
-                onclick="setLivePreviewMode('json')"
-                class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition"
-              >
-                JSON
-              </button>
-              <button
-                id="preview-tab-csv"
-                type="button"
-                onclick="setLivePreviewMode('csv')"
-                class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition"
-              >
-                CSV
-              </button>
-            </div>
-          </div>
-
-          <div id="live-preview-content" class="max-h-[420px] overflow-auto"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ========================================================= -->
-    <!-- VISTA 2: DOCUMENTOS SUBIDOS (POR NOMBRE DE CABECERA)      -->
-    <!-- ========================================================= -->
-    <section id="view-documents" class="hidden space-y-5">
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 class="text-lg font-extrabold text-slate-900">Documentos subidos</h2>
-          <p class="text-xs sm:text-sm text-slate-500">
-            Cada archivo PDF se guarda con su nombre de referencia extraído de la cabecera del documento
-          </p>
-        </div>
-        <label class="cursor-pointer px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-semibold shadow-xs transition inline-flex items-center gap-2 self-start sm:self-auto">
-          <span>Subir nuevo PDF</span>
-          <input type="file" accept="application/pdf,.pdf" class="hidden" onchange="handlePdfUpload(event)" />
-        </label>
-      </div>
-
-      <div id="uploaded-documents-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
-    </section>
-
-    <!-- ========================================================= -->
-    <!-- VISTA 3: CAPTURA DE DATOS DESDE DNI (AZUL / AMARILLO)     -->
-    <!-- ========================================================= -->
-    <section id="view-dni" class="hidden space-y-6">
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-2xs space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-          <div>
-            <h2 class="text-lg font-extrabold text-slate-900">Captura de datos desde DNI (Azul / Amarillo)</h2>
-            <p class="text-xs sm:text-sm text-slate-500">
-              Usa la cámara o sube una fotografía del DNI para registrar o completar datos de cliente
-            </p>
-          </div>
-          <div class="flex items-center gap-2">
-            <button
-              id="dni-type-azul"
-              type="button"
-              onclick="selectDniType('DNI Azul')"
-              class="px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-700 text-white transition"
-            >
-              DNI Azul
-            </button>
-            <button
-              id="dni-type-amarillo"
-              type="button"
-              onclick="selectDniType('DNI Amarillo')"
-              class="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300 transition"
-            >
-              DNI Amarillo
-            </button>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <!-- Cámara y carga de imagen -->
-          <div class="lg:col-span-6 space-y-3">
-            <div class="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onclick="startDniCamera()"
-                class="px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition"
-              >
-                Activar cámara
-              </button>
-              <button
-                type="button"
-                onclick="captureDniPhoto()"
-                class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition"
-              >
-                Capturar foto
-              </button>
-              <button
-                type="button"
-                onclick="stopDniCamera()"
-                class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200 transition"
-              >
-                Detener cámara
-              </button>
-              <label class="cursor-pointer px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
-                <span>Cargar imagen DNI</span>
-                <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleDniImageUpload(event)" />
-              </label>
-            </div>
-
-            <div class="bg-slate-100 rounded-xl border border-slate-200 p-3 flex items-center justify-center min-h-[240px] relative overflow-hidden">
-              <video id="dni-video" autoplay playsinline class="hidden w-full max-h-64 rounded-lg object-cover"></video>
-              <canvas id="dni-canvas" class="hidden max-w-full max-h-64 rounded-lg"></canvas>
-              <img id="dni-preview-img" src="" alt="Vista previa DNI" class="hidden max-w-full max-h-64 rounded-lg object-contain shadow-xs" />
-              <p id="dni-placeholder-text" class="text-xs text-slate-500 text-center">
-                Activa la cámara o carga una imagen del DNI Azul o DNI Amarillo.
-              </p>
-            </div>
-          </div>
-
-          <!-- Formulario de datos del DNI -->
-          <form onsubmit="saveDniRecord(event)" class="lg:col-span-6 space-y-3.5">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Tipo de documento</label>
-                <input
-                  id="dni-tipo-input"
-                  type="text"
-                  readonly
-                  value="DNI Azul"
-                  class="w-full px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs sm:text-sm font-semibold text-slate-800"
-                />
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Número de DNI (8 dígitos)</label>
-                <input
-                  id="dni-numero-input"
-                  type="text"
-                  maxlength="8"
-                  required
-                  placeholder="Ej. 45891230"
-                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
-                />
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Apellido Paterno</label>
-                <input
-                  id="dni-ap-pat-input"
-                  type="text"
-                  required
-                  placeholder="Ej. Pérez"
-                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
-                />
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Apellido Materno</label>
-                <input
-                  id="dni-ap-mat-input"
-                  type="text"
-                  required
-                  placeholder="Ej. Quispe"
-                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
-                />
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Nombres</label>
-                <input
-                  id="dni-nombres-input"
-                  type="text"
-                  required
-                  placeholder="Ej. Carlos Alberto"
-                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
-                />
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Fecha de Nacimiento</label>
-                <input
-                  id="dni-nacimiento-input"
-                  type="date"
-                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Dirección / Observación</label>
-              <input
-                id="dni-direccion-input"
-                type="text"
-                placeholder="Ej. Jr. Real 450, Huancayo"
-                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
-              />
-            </div>
-
-            <div class="pt-2 flex flex-wrap gap-2">
-              <button
-                type="submit"
-                class="px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-semibold shadow-xs transition"
-              >
-                Guardar registro DNI
-              </button>
-              <button
-                type="button"
-                onclick="clearDniForm()"
-                class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold border border-slate-200 transition"
-              >
-                Limpiar campos
-              </button>
-            </div>
-          </form>
-        </div>
-
-        <!-- Registros DNI guardados -->
-        <div class="pt-4 border-t border-slate-100 space-y-3">
-          <h3 class="text-sm font-bold text-slate-800">Registros DNI capturados (<span id="dni-records-count">0</span>)</h3>
-          <div id="dni-records-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <!-- ========================================================= -->
-  <!-- MODAL: EDITAR / ELIMINAR COLUMNAS POR DOCUMENTO          -->
-  <!-- ========================================================= -->
-  <div
-    id="columns-modal"
-    class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs items-center justify-center p-4"
-  >
-    <div class="bg-white rounded-2xl border border-slate-200 max-w-xl w-full p-5 sm:p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
-      <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
-        <div>
-          <h3 class="text-base sm:text-lg font-extrabold text-slate-900">
-            Configurar columnas del documento
-          </h3>
-          <p id="columns-modal-doc-title" class="text-xs text-slate-500 mt-0.5"></p>
-        </div>
-        <button
-          type="button"
-          onclick="closeColumnsModal()"
-          class="text-slate-400 hover:text-slate-700 font-bold text-lg leading-none px-1"
-        >
-          ✕
-        </button>
-      </div>
-
-      <div id="columns-modal-list" class="space-y-2"></div>
-
-      <!-- Agregar nueva columna personalizada -->
-      <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row gap-2">
-        <input
-          id="new-column-label-input"
-          type="text"
-          placeholder="Nombre de nueva columna (ej. Observación)"
-          class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
-        />
-        <button
-          type="button"
-          onclick="addCustomColumnToActiveDoc()"
-          class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold"
-        >
-          + Agregar columna
-        </button>
-      </div>
-
-      <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          onclick="resetDefaultColumnsForActiveDoc()"
-          class="px-3.5 py-2 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 text-xs font-semibold"
-        >
-          Restaurar referencia DXN
-        </button>
-        <div class="flex items-center gap-2">
-          <button
-            type="button"
-            onclick="closeColumnsModal()"
-            class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold"
-          >
-            Cerrar
-          </button>
-        </div>
-      </div>
     </div>
-  </div>
 
-  <script>
-    /**
-     * Definición de columnas por defecto siguiendo la imagen de referencia 1000055166.jpg:
-     * Columnas resaltadas/excluidas: unidad_medida ("Unidad de medida"), contenido ("Contenido"), precio_menudeo ("Precio Menudeo")
-     * Columnas activas: codigo ("Código de Producto"), nombre ("Nombre del Producto"), precio_distribuidor ("Precio Distribuidor"), sv ("SV"), pv ("PV")
-     */
-    const DEFAULT_COLUMNS_CONFIG = [
-      { key: "codigo", label: "Código de Producto", included: true, highlightedExcluded: false },
-      { key: "nombre", label: "Nombre del Producto", included: true, highlightedExcluded: false },
-      { key: "unidad_medida", label: "Unidad de medida", included: false, highlightedExcluded: true },
-      { key: "contenido", label: "Contenido", included: false, highlightedExcluded: true },
-      { key: "precio_distribuidor", label: "Precio Distribuidor", included: true, highlightedExcluded: false },
-      { key: "precio_menudeo", label: "Precio Menudeo", included: false, highlightedExcluded: true },
-      { key: "sv", label: "SV", included: true, highlightedExcluded: false },
-      { key: "pv", label: "PV", included: true, highlightedExcluded: false },
-    ];
+    <!-- TOAST FLOTANTE -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2 transform translate-y-24 opacity-0 transition-all duration-300 z-50 text-xs font-bold whitespace-nowrap">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toast-msg">Listo</span>
+    </div>
 
-    /**
-     * Datos iniciales de ejemplo basados en la imagen DXN Perú (Alimentos y Bebidas)
-     */
-    const INITIAL_DXN_ROWS = [
-      { codigo: "FB007", nombre: "DXN Morinzhi", unidad_medida: "Botella", contenido: "Botella x 285ml", precio_distribuidor: "S/ 87.00", precio_menudeo: "S/ 131.00", sv: "38.70", pv: "5.50" },
-      { codigo: "FB027", nombre: "DXN Morinzyme", unidad_medida: "Botella", contenido: "Botella x 285ml", precio_distribuidor: "S/ 87.00", precio_menudeo: "S/ 131.00", sv: "38.70", pv: "5.50" },
-      { codigo: "FB063", nombre: "DXN Zhi Cafe Classic", unidad_medida: "Caja", contenido: "Caja x 20 paquetes x 20g", precio_distribuidor: "S/ 85.00", precio_menudeo: "S/ 128.00", sv: "39.50", pv: "5.50" },
-      { codigo: "FB069", nombre: "DXN Cordyceps Cereal", unidad_medida: "Caja", contenido: "Caja x 20 paquetes x 30g", precio_distribuidor: "S/ 209.00", precio_menudeo: "S/ 314.00", sv: "85.90", pv: "19.00" },
-      { codigo: "FB097", nombre: "DXN Lingzhi Tea Latte", unidad_medida: "Bolsa", contenido: "Bolsa x 12 paquetes x 30g", precio_distribuidor: "S/ 104.00", precio_menudeo: "S/ 156.00", sv: "45.20", pv: "7.00" },
-      { codigo: "FB098", nombre: "DXN White Coffee Zhino", unidad_medida: "Bolsa", contenido: "Bolsa x 12 paquetes x 28g", precio_distribuidor: "S/ 104.00", precio_menudeo: "S/ 156.00", sv: "45.20", pv: "7.00" },
-      { codigo: "FB109", nombre: "DXN Lingzhi Coffee 3 in 1", unidad_medida: "Bolsa", contenido: "Bolsa x 20 paquetes x 21g", precio_distribuidor: "S/ 82.00", precio_menudeo: "S/ 123.00", sv: "35.50", pv: "4.60" },
-      { codigo: "FB121", nombre: "DXN Spica Tea", unidad_medida: "Bolsa", contenido: "Bolsa x 20 bolsas filtrantes x 5g", precio_distribuidor: "S/ 82.00", precio_menudeo: "S/ 123.00", sv: "35.70", pv: "5.50" },
-      { codigo: "FB122", nombre: "DXN Lingzhi Black Coffee", unidad_medida: "Bolsa", contenido: "Bolsa x 20 paquetes x 4.5g", precio_distribuidor: "S/ 82.00", precio_menudeo: "S/ 123.00", sv: "35.50", pv: "4.60" },
-      { codigo: "FB124", nombre: "DXN Cocozhi", unidad_medida: "Bolsa", contenido: "Bolsa x 20 paquetes x 32g", precio_distribuidor: "S/ 104.00", precio_menudeo: "S/ 156.00", sv: "40.70", pv: "6.00" },
-      { codigo: "FB125", nombre: "DXN Spirulina Cereal", unidad_medida: "Bolsa", contenido: "Bolsa x 30 paquetes x 30g", precio_distribuidor: "S/ 181.00", precio_menudeo: "S/ 272.00", sv: "74.60", pv: "15.60" },
-      { codigo: "FB126", nombre: "DXN Zhi Mocha", unidad_medida: "Bolsa", contenido: "Bolsa x 20 paquetes x 21g", precio_distribuidor: "S/ 99.00", precio_menudeo: "S/ 149.00", sv: "44.90", pv: "6.50" },
-      { codigo: "FB128", nombre: "DXN Vita Cafe", unidad_medida: "Bolsa", contenido: "Bolsa x 20 paquetes x 21g", precio_distribuidor: "S/ 104.00", precio_menudeo: "S/ 156.00", sv: "45.20", pv: "6.20" },
-      { codigo: "FB143", nombre: "DXN Zhi Mint Plus", unidad_medida: "Caja", contenido: "Caja x 12 paquetes x 25g", precio_distribuidor: "S/ 176.00", precio_menudeo: "S/ 264.00", sv: "78.10", pv: "12.00" },
-      { codigo: "FB150", nombre: "DXN Civattino Coffee", unidad_medida: "Botella", contenido: "Botella x 200g", precio_distribuidor: "S/ 369.00", precio_menudeo: "S/ 554.00", sv: "163.10", pv: "38.40" },
-      { codigo: "FB155", nombre: "DXN Lemonzhi", unidad_medida: "Bolsa", contenido: "Bolsa x 20 paquetes x 22g", precio_distribuidor: "S/ 69.00", precio_menudeo: "S/ 104.00", sv: "28.00", pv: "4.70" },
-      { codigo: "FB188", nombre: "DXN Hong-T", unidad_medida: "Caja", contenido: "Caja x 5 paquetes x 18g", precio_distribuidor: "S/ 82.00", precio_menudeo: "S/ 123.00", sv: "29.10", pv: "5.60" },
-      { codigo: "FB206", nombre: "DXN Apple Enzyme Drink", unidad_medida: "Caja", contenido: "Caja x 15 paquetes x 50ml", precio_distribuidor: "S/ 169.00", precio_menudeo: "S/ 254.00", sv: "71.70", pv: "14.00" },
-      { codigo: "FB215", nombre: "DXN Lion's Mane Coffee", unidad_medida: "Caja", contenido: "Caja x 20 sachets x 21g", precio_distribuidor: "S/ 82.00", precio_menudeo: "S/ 123.00", sv: "27.80", pv: "8.30" },
-      { codigo: "FB223", nombre: "DXN Zhitea", unidad_medida: "Botella", contenido: "Botella x 100g", precio_distribuidor: "S/ 92.00", precio_menudeo: "S/ 138.00", sv: "45.60", pv: "5.50" },
-      { codigo: "FB229", nombre: "DXN Oocha", unidad_medida: "Caja", contenido: "Caja x 12 paquetes x 30g", precio_distribuidor: "S/ 104.00", precio_menudeo: "S/ 156.00", sv: "43.60", pv: "7.00" },
-      { codigo: "FB237", nombre: "DXN Apple Fermented Jam", unidad_medida: "Caja", contenido: "Caja x 20 paquetes x 15g", precio_distribuidor: "S/ 64.00", precio_menudeo: "S/ 96.00", sv: "21.80", pv: "4.60" },
-      { codigo: "FB250", nombre: "DXN Lion's Mane Oocha", unidad_medida: "Caja", contenido: "Caja x 12 sachets x 30g", precio_distribuidor: "S/ 99.00", precio_menudeo: "S/ 149.00", sv: "33.60", pv: "8.30" },
-      { codigo: "FB267", nombre: "DXN Lion's Mane Coffee (cup)", unidad_medida: "Taza", contenido: "Taza x 1 sachet x 21g", precio_distribuidor: "S/ 8.00", precio_menudeo: "S/ 12.00", sv: "2.70", pv: "0.70" },
-      { codigo: "FB303", nombre: "DXN VCO-L 285ml", unidad_medida: "Botella", contenido: "Botella x 285ml", precio_distribuidor: "S/ 184.00", precio_menudeo: "S/ 276.00", sv: "62.50", pv: "13.00" },
-      { codigo: "FB308", nombre: "DXN Oozhi Tea", unidad_medida: "Botella", contenido: "Botella x 100g", precio_distribuidor: "S/ 91.00", precio_menudeo: "S/ 137.00", sv: "38.20", pv: "6.40" },
-      { codigo: "FB315", nombre: "DXN Lion's Mane Lemon Matcha", unidad_medida: "Caja", contenido: "Caja x 20 sobres x 22g", precio_distribuidor: "S/ 70.00", precio_menudeo: "S/ 105.00", sv: "23.80", pv: "5.50" },
-      { codigo: "FB328", nombre: "DXN Zhi Honey", unidad_medida: "Botella", contenido: "Botella x 460g", precio_distribuidor: "S/ 167.00", precio_menudeo: "S/ 251.00", sv: "63.70", pv: "11.80" },
-      { codigo: "FB336", nombre: "DXN Multipurpose Seasoning", unidad_medida: "Botella", contenido: "Botella x 120g", precio_distribuidor: "S/ 85.00", precio_menudeo: "S/ 128.00", sv: "28.80", pv: "5.10" },
-      { codigo: "FB337", nombre: "DXN Jujube Fruits", unidad_medida: "Bolsa", contenido: "Bolsa x 300g", precio_distribuidor: "S/ 58.00", precio_menudeo: "S/ 87.00", sv: "17.30", pv: "4.00" },
-      { codigo: "FB345", nombre: "DXN Goji Berries", unidad_medida: "Bolsa", contenido: "Bolsa x 350g", precio_distribuidor: "S/ 147.00", precio_menudeo: "S/ 221.00", sv: "43.70", pv: "11.50" },
-      { codigo: "FB351", nombre: "DXN Oozhi Tea 30g", unidad_medida: "Botella", contenido: "Botella x 30g", precio_distribuidor: "S/ 33.00", precio_menudeo: "S/ 50.00", sv: "13.70", pv: "2.40" },
-      { codigo: "FB352", nombre: "DXN Oozhi Tea (30's)", unidad_medida: "Caja", contenido: "Caja x 30 paquetes x 1g", precio_distribuidor: "S/ 39.00", precio_menudeo: "S/ 59.00", sv: "16.30", pv: "2.90" },
-      { codigo: "FB360", nombre: "DXN Sugar", unidad_medida: "Caja", contenido: "Caja x 30 paquetes x 5g", precio_distribuidor: "S/ 12.00", precio_menudeo: "S/ 18.00", sv: "3.60", pv: "0.60" },
-      { codigo: "FB361", nombre: "DXN Non Dairy Creamer", unidad_medida: "Caja", contenido: "Caja x 30 paquetes x 5g", precio_distribuidor: "S/ 20.00", precio_menudeo: "S/ 30.00", sv: "6.00", pv: "1.50" },
-      { codigo: "FB362", nombre: "DXN Oolong Tea Powder 30g", unidad_medida: "Botella", contenido: "Botella x 30g", precio_distribuidor: "S/ 58.00", precio_menudeo: "S/ 87.00", sv: "24.60", pv: "4.10" },
-      { codigo: "FB364", nombre: "DXN Zhi Roasted Coffee", unidad_medida: "Caja", contenido: "Caja x 30 paquetes x 4g", precio_distribuidor: "S/ 78.00", precio_menudeo: "S/ 117.00", sv: "33.70", pv: "5.40" },
-      { codigo: "FB369", nombre: "DXN Ootea Lingzhi Coffee Mix 3 in 1", unidad_medida: "Bolsa", contenido: "Bolsa x 20 paquetes x 21g", precio_distribuidor: "S/ 82.00", precio_menudeo: "S/ 123.00", sv: "34.70", pv: "5.90" },
-      { codigo: "FB370", nombre: "DXN Ootea Lingzhi Coffee Mix 3 in 1 Lite", unidad_medida: "Bolsa", contenido: "Bolsa x 20 sobres x 21g", precio_distribuidor: "S/ 82.00", precio_menudeo: "S/ 123.00", sv: "34.70", pv: "5.90" },
-      { codigo: "FB371", nombre: "DXN Ootea Lingzhi Coffee Mix 2 in 1", unidad_medida: "Caja", contenido: "Caja x 20 sobres x 11g", precio_distribuidor: "S/ 103.00", precio_menudeo: "S/ 155.00", sv: "44.20", pv: "5.60" },
-      { codigo: "FB372", nombre: "DXN Ootea Cordyceps Coffee Mix 3 in 1", unidad_medida: "Bolsa", contenido: "Bolsa x 20 paquetes x 21g", precio_distribuidor: "S/ 82.00", precio_menudeo: "S/ 123.00", sv: "35.20", pv: "5.90" },
-      { codigo: "FB373", nombre: "DXN Ootea Zhi Mocha Mix", unidad_medida: "Bolsa", contenido: "Bolsa x 20 paquetes x 21g", precio_distribuidor: "S/ 99.00", precio_menudeo: "S/ 149.00", sv: "44.00", pv: "7.10" },
-      { codigo: "FB375", nombre: "DXN Ootea Lingzhi Black Coffee Mix", unidad_medida: "Bolsa", contenido: "Bolsa x sobres x 4.5g", precio_distribuidor: "S/ 82.00", precio_menudeo: "S/ 123.00", sv: "34.70", pv: "5.90" },
-      { codigo: "FB376", nombre: "DXN Ootea Vita Cafe Mix", unidad_medida: "Bolsa", contenido: "Bolsa x 20 paquetes x 21g", precio_distribuidor: "S/ 104.00", precio_menudeo: "S/ 156.00", sv: "44.50", pv: "7.40" },
-      { codigo: "FB377", nombre: "DXN Ootea Eu Cafe Mix", unidad_medida: "Bolsa", contenido: "Bolsa x 20 paquetes x 21g", precio_distribuidor: "S/ 89.00", precio_menudeo: "S/ 134.00", sv: "38.20", pv: "6.30" },
-      { codigo: "FB397", nombre: "DXN Spirulina Coffee", unidad_medida: "Caja", contenido: "Caja x 20 sachets x 21g", precio_distribuidor: "S/ 90.00", precio_menudeo: "S/ 135.00", sv: "30.50", pv: "8.30" },
-      { codigo: "FB432", nombre: "DXN Nutrizhi", unidad_medida: "Bolsa", contenido: "Bolsa x 20 paquetes x 30g", precio_distribuidor: "S/ 135.00", precio_menudeo: "S/ 203.00", sv: "55.50", pv: "9.50" },
-      { codigo: "FB437", nombre: "DXN Spirulina Buckwheat Noodle", unidad_medida: "Caja", contenido: "Caja x 4 paquetes x 65g", precio_distribuidor: "S/ 28.00", precio_menudeo: "S/ 42.00", sv: "9.70", pv: "2.10" },
-      { codigo: "FB442", nombre: "DXN Chinese Cherry Sparkling Drink", unidad_medida: "Botella", contenido: "Botella x 330ml", precio_distribuidor: "S/ 15.00", precio_menudeo: "S/ 23.00", sv: "5.10", pv: "1.10" },
-      { codigo: "FB443", nombre: "DXN Apple Sparkling Drink", unidad_medida: "Botella", contenido: "Botella x 330ml", precio_distribuidor: "S/ 14.00", precio_menudeo: "S/ 21.00", sv: "4.80", pv: "1.00" },
-    ];
+    <script>
+        // =========================================================================
+        // 1. CATÁLOGO OFICIAL PRECARGADO DXN PERÚ (51 PRODUCTOS ALIMENTOS Y BEBIDAS)
+        // =========================================================================
+        const DXN_DEFAULT_DOC_ID = 'dxn-peru-2026-09';
+        const DXN_DEFAULT_TITLE = 'Lista de precios de Distribuidor Independiente (PERÚ) — Efectivo desde el 1ro de Setiembre del 2026 — Alimentos y Bebidas';
 
-    const STORAGE_KEYS = {
-      DOCS: "hyo_pdf_documents_v1",
-      ACTIVE_DOC_ID: "hyo_active_doc_id_v1",
-      DNI_RECORDS: "hyo_dni_records_v1",
-    };
+        const DXN_DEFAULT_COLUMNS = [
+            { key: 'code', label: 'Código de Producto', visible: false },
+            { key: 'name', label: 'Nombre del Producto', visible: true },
+            { key: 'unit', label: 'Unidad de medida', visible: false },
+            { key: 'content', label: 'Contenido', visible: false },
+            { key: 'retailPrice', label: 'Precio Menudeo', visible: false },
+            { key: 'distPrice', label: 'Precio Distribuidor (Incluido IGV)', visible: true },
+            { key: 'sv', label: 'SV', visible: true },
+            { key: 'pv', label: 'PV', visible: true }
+        ];
 
-    // Estado de la aplicación
-    let uploadedDocuments = [];
-    let activeDocId = null;
-    let livePreviewMode = "cards";
-    let dniRecords = [];
-    let selectedDniType = "DNI Azul";
+        const DXN_51_PRODUCTS = [
+            { id: 1,  code: 'FB001', name: 'DXN Morinzhi', unit: 'Botella', content: '285 ml', retailPrice: 113.00, distPrice: 87.00, sv: 38.70, pv: 5.50 },
+            { id: 2,  code: 'FB002', name: 'DXN Morinzyme', unit: 'Botella', content: '285 ml', retailPrice: 113.00, distPrice: 87.00, sv: 38.70, pv: 5.50 },
+            { id: 3,  code: 'FB004', name: 'DXN Zhi Cafe Classic', unit: 'Bolsa', content: '20 sobres x 20g', retailPrice: 96.00, distPrice: 74.00, sv: 32.90, pv: 4.60 },
+            { id: 4,  code: 'FB006', name: 'DXN Cordyceps Cereal', unit: 'Bolsa', content: '20 sobres x 30g', retailPrice: 138.00, distPrice: 106.00, sv: 47.10, pv: 6.60 },
+            { id: 5,  code: 'FB007', name: 'DXN Lingzhi Tea Latte', unit: 'Bolsa', content: '12 sobres x 30g', retailPrice: 99.00, distPrice: 76.00, sv: 33.80, pv: 4.80 },
+            { id: 6,  code: 'FB008', name: 'DXN White Coffee Zhino', unit: 'Bolsa', content: '12 sobres x 28g', retailPrice: 99.00, distPrice: 76.00, sv: 33.80, pv: 4.80 },
+            { id: 7,  code: 'FB011', name: 'DXN Lingzhi Coffee 3 in 1', unit: 'Bolsa', content: '20 sobres x 21g', retailPrice: 96.00, distPrice: 74.00, sv: 32.90, pv: 4.60 },
+            { id: 8,  code: 'FB012', name: 'DXN Spica Tea', unit: 'Bolsa', content: '20 sobres x 5g', retailPrice: 83.00, distPrice: 64.00, sv: 28.40, pv: 4.00 },
+            { id: 9,  code: 'FB013', name: 'DXN Lingzhi Black Coffee', unit: 'Bolsa', content: '20 sobres x 4.5g', retailPrice: 96.00, distPrice: 74.00, sv: 32.90, pv: 4.60 },
+            { id: 10, code: 'FB014', name: 'DXN Cocozhi', unit: 'Bolsa', content: '20 sobres x 32g', retailPrice: 112.00, distPrice: 86.00, sv: 38.20, pv: 5.40 },
+            { id: 11, code: 'FB015', name: 'DXN Spirulina Cereal', unit: 'Bolsa', content: '30 sobres x 30g', retailPrice: 164.00, distPrice: 126.00, sv: 56.00, pv: 7.90 },
+            { id: 12, code: 'FB016', name: 'DXN Zhi Mocha', unit: 'Bolsa', content: '20 sobres x 21g', retailPrice: 105.00, distPrice: 81.00, sv: 36.00, pv: 5.10 },
+            { id: 13, code: 'FB017', name: 'DXN Vita Cafe', unit: 'Bolsa', content: '20 sobres x 21g', retailPrice: 113.00, distPrice: 87.00, sv: 38.70, pv: 5.50 },
+            { id: 14, code: 'FB018', name: 'DXN Zhi Mint Plus', unit: 'Caja', content: '12 sobres x 25g', retailPrice: 130.00, distPrice: 100.00, sv: 44.40, pv: 6.30 },
+            { id: 15, code: 'FB021', name: 'DXN Civattino Coffee', unit: 'Bolsa', content: '20 sobres x 25g', retailPrice: 118.00, distPrice: 91.00, sv: 40.40, pv: 5.70 },
+            { id: 16, code: 'FB024', name: 'DXN Lemonzhi', unit: 'Bolsa', content: '20 sobres x 22g', retailPrice: 99.00, distPrice: 76.00, sv: 33.80, pv: 4.80 },
+            { id: 17, code: 'FB027', name: 'DXN Hong-T', unit: 'Bolsa', content: '20 sobres x 2g', retailPrice: 78.00, distPrice: 60.00, sv: 26.70, pv: 3.80 },
+            { id: 18, code: 'FB031', name: 'DXN Apple Enzyme Drink', unit: 'Botella', content: '285 ml', retailPrice: 124.00, distPrice: 95.00, sv: 42.20, pv: 6.00 },
+            { id: 19, code: 'FB033', name: "DXN Lion's Mane Coffee", unit: 'Bolsa', content: '20 sobres x 21g', retailPrice: 105.00, distPrice: 81.00, sv: 36.00, pv: 5.10 },
+            { id: 20, code: 'FB036', name: 'DXN Zhitea', unit: 'Bolsa', content: '20 sobres x 2g', retailPrice: 78.00, distPrice: 60.00, sv: 26.70, pv: 3.80 },
+            { id: 21, code: 'FB037', name: 'DXN Oocha', unit: 'Bolsa', content: '20 sobres x 2g', retailPrice: 78.00, distPrice: 60.00, sv: 26.70, pv: 3.80 },
+            { id: 22, code: 'FB040', name: 'DXN Apple Fermented Jam', unit: 'Frasco', content: '240 g', retailPrice: 75.00, distPrice: 58.00, sv: 25.80, pv: 3.60 },
+            { id: 23, code: 'FB041', name: "DXN Lion's Mane Oocha", unit: 'Bolsa', content: '20 sobres x 2g', retailPrice: 85.00, distPrice: 65.00, sv: 28.90, pv: 4.10 },
+            { id: 24, code: 'FB042', name: "DXN Lion's Mane Coffee (cup)", unit: 'Vaso', content: '12 vasos x 21g', retailPrice: 94.00, distPrice: 72.00, sv: 32.00, pv: 4.50 },
+            { id: 25, code: 'FB045', name: 'DXN VCO-L 285ml', unit: 'Botella', content: '285 ml', retailPrice: 91.00, distPrice: 70.00, sv: 31.10, pv: 4.40 },
+            { id: 26, code: 'FB047', name: 'DXN Oozhi Tea', unit: 'Bolsa', content: '20 sobres x 2g', retailPrice: 81.00, distPrice: 62.00, sv: 27.60, pv: 3.90 },
+            { id: 27, code: 'FB048', name: "DXN Lion's Mane Lemon Matcha", unit: 'Bolsa', content: '15 sobres x 22g', retailPrice: 109.00, distPrice: 84.00, sv: 37.30, pv: 5.30 },
+            { id: 28, code: 'FB051', name: 'DXN Zhi Honey', unit: 'Frasco', content: '350 g', retailPrice: 96.00, distPrice: 74.00, sv: 32.90, pv: 4.60 },
+            { id: 29, code: 'FB054', name: 'DXN Multipurpose Seasoning', unit: 'Frasco', content: '150 g', retailPrice: 62.00, distPrice: 48.00, sv: 21.30, pv: 3.00 },
+            { id: 30, code: 'FB056', name: 'DXN Jujube Fruits', unit: 'Bolsa', content: '200 g', retailPrice: 73.00, distPrice: 56.00, sv: 24.90, pv: 3.50 },
+            { id: 31, code: 'FB057', name: 'DXN Goji Berries', unit: 'Bolsa', content: '150 g', retailPrice: 83.00, distPrice: 64.00, sv: 28.40, pv: 4.00 },
+            { id: 32, code: 'FB059', name: 'DXN Oozhi Tea 30g', unit: 'Lata', content: '30 g', retailPrice: 70.00, distPrice: 54.00, sv: 24.00, pv: 3.40 },
+            { id: 33, code: 'FB060', name: "DXN Oozhi Tea (30's)", unit: 'Caja', content: '30 sobres x 2g', retailPrice: 99.00, distPrice: 76.00, sv: 33.80, pv: 4.80 },
+            { id: 34, code: 'FB063', name: 'DXN Sugar', unit: 'Bolsa', content: '20 sobres x 5g', retailPrice: 36.00, distPrice: 28.00, sv: 12.40, pv: 1.80 },
+            { id: 35, code: 'FB064', name: 'DXN Non Dairy Creamer', unit: 'Bolsa', content: '20 sobres x 5g', retailPrice: 42.00, distPrice: 32.00, sv: 14.20, pv: 2.00 },
+            { id: 36, code: 'FB065', name: 'DXN Oolong Tea Powder 30g', unit: 'Lata', content: '30 g', retailPrice: 73.00, distPrice: 56.00, sv: 24.90, pv: 3.50 },
+            { id: 37, code: 'FB068', name: 'DXN Zhi Roasted Coffee', unit: 'Bolsa', content: '200 g', retailPrice: 88.00, distPrice: 68.00, sv: 30.20, pv: 4.30 },
+            { id: 38, code: 'FB071', name: 'DXN Ootea Lingzhi Coffee Mix 3 in 1', unit: 'Bolsa', content: '20 sobres x 21g', retailPrice: 99.00, distPrice: 76.00, sv: 33.80, pv: 4.80 },
+            { id: 39, code: 'FB072', name: 'DXN Ootea Lingzhi Coffee Mix 3 in 1 Lite', unit: 'Bolsa', content: '20 sobres x 21g', retailPrice: 99.00, distPrice: 76.00, sv: 33.80, pv: 4.80 },
+            { id: 40, code: 'FB073', name: 'DXN Ootea Lingzhi Coffee Mix 2 in 1', unit: 'Bolsa', content: '20 sobres x 11g', retailPrice: 99.00, distPrice: 76.00, sv: 33.80, pv: 4.80 },
+            { id: 41, code: 'FB074', name: 'DXN Ootea Cordyceps Coffee Mix 3 in 1', unit: 'Bolsa', content: '20 sobres x 21g', retailPrice: 109.00, distPrice: 84.00, sv: 37.30, pv: 5.30 },
+            { id: 42, code: 'FB075', name: 'DXN Ootea Zhi Mocha Mix', unit: 'Bolsa', content: '20 sobres x 21g', retailPrice: 108.00, distPrice: 83.00, sv: 36.90, pv: 5.20 },
+            { id: 43, code: 'FB076', name: 'DXN Ootea Lingzhi Black Coffee Mix', unit: 'Bolsa', content: '20 sobres x 4.5g', retailPrice: 99.00, distPrice: 76.00, sv: 33.80, pv: 4.80 },
+            { id: 44, code: 'FB077', name: 'DXN Ootea Vita Cafe Mix', unit: 'Bolsa', content: '20 sobres x 21g', retailPrice: 116.00, distPrice: 89.00, sv: 39.60, pv: 5.60 },
+            { id: 45, code: 'FB078', name: 'DXN Ootea Eu Cafe Mix', unit: 'Bolsa', content: '20 sobres x 21g', retailPrice: 116.00, distPrice: 89.00, sv: 39.60, pv: 5.60 },
+            { id: 46, code: 'FB080', name: 'DXN Spirulina Coffee', unit: 'Bolsa', content: '20 sobres x 21g', retailPrice: 105.00, distPrice: 81.00, sv: 36.00, pv: 5.10 },
+            { id: 47, code: 'FB082', name: 'DXN Nutrizhi', unit: 'Bolsa', content: '20 sobres x 30g', retailPrice: 127.00, distPrice: 98.00, sv: 43.60, pv: 6.20 },
+            { id: 48, code: 'FB085', name: 'DXN Spirulina Buckwheat Noodle', unit: 'Paquete', content: '4 paquetes x 85g', retailPrice: 68.00, distPrice: 52.00, sv: 23.10, pv: 3.30 },
+            { id: 49, code: 'FB088', name: 'DXN Chinese Cherry Sparkling Drink', unit: 'Pack', content: '6 latas x 325ml', retailPrice: 75.00, distPrice: 58.00, sv: 25.80, pv: 3.60 },
+            { id: 50, code: 'FB089', name: 'DXN Apple Sparkling Drink', unit: 'Pack', content: '6 latas x 325ml', retailPrice: 75.00, distPrice: 58.00, sv: 25.80, pv: 3.60 },
+            { id: 51, code: 'FB090', name: 'DXN Lingzhi Coffee 3 in 1 Lite', unit: 'Bolsa', content: '20 sobres x 21g', retailPrice: 96.00, distPrice: 74.00, sv: 32.90, pv: 4.60 }
+        ];
 
-    // Estado runtime del PDF en canvas (no se serializa en localStorage)
-    let currentPdfDoc = null;
-    let currentPdfPage = 1;
-    let dniStream = null;
+        // =========================================================================
+        // 2. ESTADO GLOBAL DE DOCUMENTOS, BÚSQUEDA, SELECCIÓN Y PREVIEW
+        // =========================================================================
+        const STORAGE_KEY = 'hyo_dxn_pdf_documents_v2';
 
-    function cloneDefaultColumns() {
-      return DEFAULT_COLUMNS_CONFIG.map((c) => ({ ...c }));
-    }
+        let documents = [];
+        let activeDocId = DXN_DEFAULT_DOC_ID;
+        let searchQuery = '';
+        let selectedSuggestionFilterRowId = null;
+        let activeSuggestionIndex = -1;
+        let selectedRowIds = new Set();
+        let previewMode = 'cards';
+        let dniSelectedType = null;
+        let dniCameraStream = null;
 
-    function createInitialDemoDocument() {
-      return {
-        id: "doc-dxn-alimentos-bebidas-2026",
-        headerRefName: "Lista de precios de Distribuidor Independiente (PERÚ) — Alimentos y Bebidas",
-        subtitle: "Efectivo desde el 1ro de Setiembre del 2026",
-        fileName: "1000055166_DXN_Peru_Alimentos_y_Bebidas.pdf",
-        uploadedAt: new Date().toLocaleString("es-PE"),
-        pageCount: 1,
-        columns: cloneDefaultColumns(),
-        rows: INITIAL_DXN_ROWS.map((r, idx) => ({ ...r, _rowId: idx + 1 })),
-        selectedRowIds: [],
-      };
-    }
-
-    function loadState() {
-      try {
-        const savedDocs = JSON.parse(localStorage.getItem(STORAGE_KEYS.DOCS) || "null");
-        if (Array.isArray(savedDocs) && savedDocs.length > 0) {
-          uploadedDocuments = savedDocs;
-        } else {
-          uploadedDocuments = [createInitialDemoDocument()];
+        function createDefaultDxnDocument() {
+            return {
+                id: DXN_DEFAULT_DOC_ID,
+                title: DXN_DEFAULT_TITLE,
+                fileName: 'DXN_Lista_Precios_Peru_Setiembre_2026.pdf',
+                uploadedAt: '01/09/2026 (Precargado)',
+                isBuiltIn: true,
+                pvColumnKey: 'pv',
+                columns: JSON.parse(JSON.stringify(DXN_DEFAULT_COLUMNS)),
+                rows: JSON.parse(JSON.stringify(DXN_51_PRODUCTS))
+            };
         }
 
-        const savedActive = localStorage.getItem(STORAGE_KEYS.ACTIVE_DOC_ID);
-        activeDocId =
-          uploadedDocuments.find((d) => d.id === savedActive)?.id || uploadedDocuments[0].id;
-
-        const savedDni = JSON.parse(localStorage.getItem(STORAGE_KEYS.DNI_RECORDS) || "[]");
-        dniRecords = Array.isArray(savedDni) ? savedDni : [];
-      } catch (err) {
-        console.error("Error cargando estado:", err);
-        uploadedDocuments = [createInitialDemoDocument()];
-        activeDocId = uploadedDocuments[0].id;
-        dniRecords = [];
-      }
-    }
-
-    function persistState() {
-      try {
-        localStorage.setItem(STORAGE_KEYS.DOCS, JSON.stringify(uploadedDocuments));
-        localStorage.setItem(STORAGE_KEYS.ACTIVE_DOC_ID, activeDocId || "");
-        localStorage.setItem(STORAGE_KEYS.DNI_RECORDS, JSON.stringify(dniRecords));
-        updateDocumentsBadge();
-      } catch (err) {
-        console.warn("No se pudo guardar en localStorage:", err);
-      }
-    }
-
-    function getActiveDoc() {
-      return uploadedDocuments.find((d) => d.id === activeDocId) || uploadedDocuments[0];
-    }
-
-    function updateDocumentsBadge() {
-      const badge = document.getElementById("doc-count-badge");
-      if (badge) badge.textContent = String(uploadedDocuments.length);
-    }
-
-    function showToast(message, type = "info") {
-      const container = document.getElementById("toast-container");
-      if (!container) return;
-      const el = document.createElement("div");
-      const colorClass =
-        type === "success"
-          ? "bg-emerald-900 text-white border-emerald-700"
-          : type === "warn"
-          ? "bg-amber-900 text-white border-amber-700"
-          : "bg-slate-900 text-white border-slate-700";
-      el.className = `px-4 py-3 rounded-xl border text-xs sm:text-sm font-semibold shadow-lg transition-all ${colorClass}`;
-      el.textContent = message;
-      container.appendChild(el);
-      setTimeout(() => {
-        el.classList.add("opacity-0");
-        setTimeout(() => el.remove(), 250);
-      }, 2800);
-    }
-
-    // Cambio de vistas principales
-    function switchView(viewName) {
-      const views = {
-        workspace: document.getElementById("view-workspace"),
-        documents: document.getElementById("view-documents"),
-        dni: document.getElementById("view-dni"),
-      };
-      const navs = {
-        workspace: document.getElementById("nav-workspace"),
-        documents: document.getElementById("nav-documents"),
-        dni: document.getElementById("nav-dni"),
-      };
-
-      Object.entries(views).forEach(([key, el]) => {
-        if (!el) return;
-        if (key === viewName) el.classList.remove("hidden");
-        else el.classList.add("hidden");
-      });
-
-      Object.entries(navs).forEach(([key, btn]) => {
-        if (!btn) return;
-        if (key === viewName) {
-          btn.className =
-            "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-2 bg-blue-700 text-white shadow-xs";
-        } else {
-          btn.className =
-            "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-2 text-slate-600 hover:text-slate-900";
+        function loadDocumentsFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        documents = parsed;
+                        activeDocId = documents[0].id;
+                        return;
+                    }
+                }
+            } catch (e) {}
+            documents = [createDefaultDxnDocument()];
+            activeDocId = DXN_DEFAULT_DOC_ID;
+            saveDocumentsToStorage();
         }
-      });
 
-      if (viewName !== "dni") {
-        stopDniCamera();
-      }
-      if (viewName === "documents") {
-        renderUploadedDocumentsPage();
-      } else if (viewName === "workspace") {
-        renderWorkspace();
-      } else if (viewName === "dni") {
-        renderDniRecords();
-      }
-    }
-
-    /**
-     * Extrae el nombre de referencia de la cabecera del PDF a partir del texto superior
-     * de las primeras páginas, con fallback limpio al nombre del archivo.
-     */
-    function extractHeaderReferenceName(pageTexts, fileName) {
-      const cleanedFileBase = fileName.replace(/\.pdf$/i, "").replace(/[_-]+/g, " ").trim();
-      const firstPage = (pageTexts && pageTexts[0]) || "";
-      const lines = firstPage
-        .split(/\r?\n/)
-        .map((l) => l.replace(/\s+/g, " ").trim())
-        .filter((l) => l.length >= 4);
-
-      if (lines.length === 0) {
-        return cleanedFileBase || "Documento PDF sin título";
-      }
-
-      // Buscar líneas de cabecera típicas (ej. "Lista de precios..." o "Alimentos y Bebidas")
-      const headerCandidates = lines.slice(0, 6).filter((line) => {
-        const lower = line.toLowerCase();
-        const isPureTableHeader =
-          lower.includes("código de producto") &&
-          lower.includes("nombre del producto");
-        const isPageNumber = /^p[aá]gina\s+\d+/i.test(line);
-        return !isPureTableHeader && !isPageNumber;
-      });
-
-      if (headerCandidates.length >= 2) {
-        const mainTitle = headerCandidates[0];
-        const subCategory = headerCandidates.find(
-          (l, idx) => idx > 0 && idx <= 4 && !l.toLowerCase().startsWith("efectivo desde")
-        );
-        if (subCategory && !mainTitle.toLowerCase().includes(subCategory.toLowerCase())) {
-          return `${mainTitle} — ${subCategory}`;
+        function saveDocumentsToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(documents));
+            } catch (e) {}
+            updateDocsBadge();
         }
-        return mainTitle;
-      }
 
-      if (headerCandidates.length === 1) {
-        return headerCandidates[0];
-      }
+        function getActiveDocument() {
+            return documents.find(d => d.id === activeDocId) || documents[0];
+        }
 
-      return cleanedFileBase || "Documento PDF";
-    }
+        function updateDocsBadge() {
+            const badge = document.getElementById('docs-count-badge');
+            if (badge) badge.textContent = documents.length;
+        }
 
-    /**
-     * Parsea líneas de texto extraídas de un PDF para intentar armar filas estructuradas.
-     * Si el PDF no tiene filas tabulares reconocibles, genera filas de texto extraído para
-     * que el usuario pueda inspeccionar, filtrar, seleccionar o editar columnas.
-     */
-    function parseRowsFromPdfTexts(pageTexts) {
-      const rows = [];
-      let rowCounter = 1;
+        // =========================================================================
+        // 3. NAVEGACIÓN ENTRE PÁGINAS
+        // =========================================================================
+        function navigateToPage(page) {
+            const pages = ['main', 'docs', 'dni'];
+            pages.forEach(p => {
+                const sec = document.getElementById(`page-${p}`);
+                const btn = document.getElementById(`nav-btn-${p}`);
+                if (p === page) {
+                    sec?.classList.remove('hidden');
+                    if (btn) {
+                        btn.className = 'px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all bg-white text-blue-700 shadow-2xs';
+                    }
+                } else {
+                    sec?.classList.add('hidden');
+                    if (btn) {
+                        btn.className = 'px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-600 hover:text-slate-900';
+                    }
+                }
+            });
 
-      const codePattern = /^([A-Z]{1,4}\d{2,5}[A-Z0-9-]*)\s+(.+)$/;
+            if (page === 'docs') renderUploadedDocsPage();
+            if (page !== 'dni') stopDniCamera();
+            lucide.createIcons();
+        }
 
-      pageTexts.forEach((rawText) => {
-        const lines = rawText
-          .split(/\r?\n/)
-          .map((l) => l.replace(/\s+/g, " ").trim())
-          .filter(Boolean);
+        // =========================================================================
+        // 4. BÚSQUEDA MEJORADA CON ALTERNATIVAS DESPLEGABLES EN TIEMPO REAL
+        // =========================================================================
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
 
-        lines.forEach((line) => {
-          const match = line.match(codePattern);
-          if (match) {
-            const codigo = match[1].trim();
-            const rest = match[2].trim();
-            // Intentar extraer montos S/ y números finales (SV / PV)
-            const priceMatches = [...rest.matchAll(/S\/\s*\d+(?:[.,]\d+)?/g)].map((m) => m[0]);
-            const numMatches = rest.match(/\b\d+\.\d{1,2}\b/g) || [];
+        function highlightQueryMatch(text, query) {
+            const safeText = escapeHtml(text);
+            if (!query) return safeText;
+            const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const regex = new RegExp(`(${escapedQuery})`, 'gi');
+            return safeText.replace(regex, '<mark class="bg-amber-200 text-slate-900 font-extrabold px-0.5 rounded">$1</mark>');
+        }
 
-            let nombre = rest;
-            const firstPriceIdx = rest.search(/S\/\s*\d/);
-            if (firstPriceIdx > 0) {
-              nombre = rest.slice(0, firstPriceIdx).trim();
+        function getMatchingRowsForQuery(doc, query) {
+            const q = (query || '').trim().toLowerCase();
+            if (!q) return doc.rows;
+            return doc.rows.filter(row => {
+                return doc.columns.some(col => {
+                    const val = row[col.key];
+                    return val !== undefined && val !== null && String(val).toLowerCase().includes(q);
+                });
+            });
+        }
+
+        function getFilteredTableRows() {
+            const doc = getActiveDocument();
+            if (selectedSuggestionFilterRowId !== null) {
+                return doc.rows.filter(r => r.id === selectedSuggestionFilterRowId);
+            }
+            return getMatchingRowsForQuery(doc, searchQuery);
+        }
+
+        function handleSearchInput(val) {
+            searchQuery = val;
+            selectedSuggestionFilterRowId = null;
+            activeSuggestionIndex = -1;
+
+            document.getElementById('active-suggestion-banner')?.classList.add('hidden');
+
+            const clearBtn = document.getElementById('clear-search-btn');
+            if (clearBtn) {
+                if (val.trim().length > 0) clearBtn.classList.remove('hidden');
+                else clearBtn.classList.add('hidden');
             }
 
-            rows.push({
-              _rowId: rowCounter++,
-              codigo,
-              nombre: nombre || rest,
-              unidad_medida: "Unidad",
-              contenido: "Según PDF",
-              precio_distribuidor: priceMatches[0] || "—",
-              precio_menudeo: priceMatches[1] || "—",
-              sv: numMatches.length >= 2 ? numMatches[numMatches.length - 2] : "—",
-              pv: numMatches.length >= 1 ? numMatches[numMatches.length - 1] : "—",
-            });
-          }
-        });
-      });
-
-      if (rows.length === 0) {
-        const joinedLines = pageTexts
-          .join("\n")
-          .split(/\r?\n/)
-          .map((l) => l.trim())
-          .filter((l) => l.length > 2)
-          .slice(0, 60);
-
-        joinedLines.forEach((txt, idx) => {
-          rows.push({
-            _rowId: idx + 1,
-            codigo: `L-${String(idx + 1).padStart(2, "0")}`,
-            nombre: txt,
-            unidad_medida: "—",
-            contenido: "—",
-            precio_distribuidor: "—",
-            precio_menudeo: "—",
-            sv: "—",
-            pv: "—",
-          });
-        });
-      }
-
-      return rows;
-    }
-
-    async function renderPdfPageToCanvas(pdfDoc, pageNum) {
-      const canvas = document.getElementById("pdf-preview-canvas");
-      const fallback = document.getElementById("pdf-canvas-fallback");
-      const controls = document.getElementById("pdf-page-controls");
-      const indicator = document.getElementById("pdf-page-indicator");
-
-      if (!pdfDoc || !canvas) return;
-
-      const page = await pdfDoc.getPage(pageNum);
-      const containerWidth = canvas.parentElement ? canvas.parentElement.clientWidth - 24 : 420;
-      const unscaledViewport = page.getViewport({ scale: 1 });
-      const scale = Math.min(1.5, Math.max(0.6, containerWidth / unscaledViewport.width));
-      const viewport = page.getViewport({ scale });
-
-      const ctx = canvas.getContext("2d");
-      canvas.width = Math.floor(viewport.width);
-      canvas.height = Math.floor(viewport.height);
-
-      await page.render({ canvasContext: ctx, viewport }).promise;
-
-      canvas.classList.remove("hidden");
-      if (fallback) fallback.classList.add("hidden");
-      if (controls) {
-        controls.classList.remove("hidden");
-        controls.classList.add("flex");
-      }
-      if (indicator) {
-        indicator.textContent = `${pageNum} / ${pdfDoc.numPages}`;
-      }
-    }
-
-    async function changePdfPage(delta) {
-      if (!currentPdfDoc) return;
-      const next = currentPdfPage + delta;
-      if (next < 1 || next > currentPdfDoc.numPages) return;
-      currentPdfPage = next;
-      await renderPdfPageToCanvas(currentPdfDoc, currentPdfPage);
-    }
-
-    async function handlePdfUpload(event) {
-      const file = event.target.files && event.target.files[0];
-      event.target.value = "";
-      if (!file) return;
-
-      if (!window.pdfjsLib) {
-        showToast("PDF.js no está disponible en este momento.", "warn");
-        return;
-      }
-
-      try {
-        showToast("Procesando archivo PDF y extrayendo cabecera...", "info");
-        const arrayBuffer = await file.arrayBuffer();
-        const typedArray = new Uint8Array(arrayBuffer);
-        const pdfDoc = await pdfjsLib.getDocument({ data: typedArray }).promise;
-
-        const pageTexts = [];
-        for (let p = 1; p <= pdfDoc.numPages; p++) {
-          const page = await pdfDoc.getPage(p);
-          const textContent = await page.getTextContent();
-          // Reconstruir líneas aproximadas por coordenada Y
-          const itemsByLine = new Map();
-          textContent.items.forEach((item) => {
-            if (!item.str || !item.str.trim()) return;
-            const yKey = item.transform ? Math.round(item.transform[5] / 4) * 4 : p;
-            if (!itemsByLine.has(yKey)) itemsByLine.set(yKey, []);
-            itemsByLine.get(yKey).push(item.str.trim());
-          });
-          const sortedLines = [...itemsByLine.entries()]
-            .sort((a, b) => b[0] - a[0])
-            .map((entry) => entry[1].join(" "));
-          pageTexts.push(sortedLines.join("\n"));
+            renderSearchSuggestionsDropdown();
+            renderTable();
+            renderPreviewPanel();
         }
 
-        const headerRefName = extractHeaderReferenceName(pageTexts, file.name);
-        const extractedRows = parseRowsFromPdfTexts(pageTexts);
-
-        const newDoc = {
-          id: `doc-${Date.now()}`,
-          headerRefName,
-          subtitle: `${pdfDoc.numPages} página(s) · Extraído automáticamente`,
-          fileName: file.name,
-          uploadedAt: new Date().toLocaleString("es-PE"),
-          pageCount: pdfDoc.numPages,
-          columns: cloneDefaultColumns(),
-          rows: extractedRows,
-          selectedRowIds: [],
-        };
-
-        uploadedDocuments.unshift(newDoc);
-        activeDocId = newDoc.id;
-        persistState();
-
-        currentPdfDoc = pdfDoc;
-        currentPdfPage = 1;
-        await renderPdfPageToCanvas(currentPdfDoc, currentPdfPage);
-
-        switchView("workspace");
-        showToast(`Guardado: "${headerRefName}"`, "success");
-      } catch (err) {
-        console.error("Error leyendo PDF:", err);
-        showToast("No se pudo leer el archivo PDF.", "warn");
-      }
-    }
-
-    function activateDocument(docId) {
-      const found = uploadedDocuments.find((d) => d.id === docId);
-      if (!found) return;
-      activeDocId = found.id;
-      persistState();
-      switchView("workspace");
-      showToast(`Documento activo: ${found.headerRefName}`, "info");
-    }
-
-    function deleteDocument(docId) {
-      if (uploadedDocuments.length <= 1) {
-        showToast("Debe mantenerse al menos un documento en el sistema.", "warn");
-        return;
-      }
-      uploadedDocuments = uploadedDocuments.filter((d) => d.id !== docId);
-      if (activeDocId === docId) {
-        activeDocId = uploadedDocuments[0].id;
-      }
-      persistState();
-      renderUploadedDocumentsPage();
-      renderWorkspace();
-      showToast("Documento eliminado.", "info");
-    }
-
-    function renderUploadedDocumentsPage() {
-      const grid = document.getElementById("uploaded-documents-grid");
-      if (!grid) return;
-
-      grid.innerHTML = uploadedDocuments
-        .map((doc) => {
-          const isCurrent = doc.id === activeDocId;
-          const activeColsCount = doc.columns.filter((c) => c.included).length;
-          return `
-            <div class="bg-white rounded-2xl border ${
-              isCurrent ? "border-blue-600 ring-2 ring-blue-100" : "border-slate-200"
-            } p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-4">
-              <div class="space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
-                    isCurrent ? "bg-blue-700 text-white" : "bg-slate-100 text-slate-700"
-                  }">
-                    ${isCurrent ? "Activo" : "Guardado"}
-                  </span>
-                  <span class="text-[11px] text-slate-400">${doc.uploadedAt}</span>
-                </div>
-
-                <h3 class="text-sm sm:text-base font-extrabold text-slate-900 leading-snug">
-                  ${escapeHtml(doc.headerRefName)}
-                </h3>
-                <p class="text-xs text-slate-500 break-all">
-                  Archivo: ${escapeHtml(doc.fileName)}
-                </p>
-
-                <div class="pt-1 flex flex-wrap gap-2 text-xs">
-                  <span class="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 font-semibold text-slate-700">
-                    ${doc.rows.length} filas
-                  </span>
-                  <span class="px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 font-semibold text-blue-800">
-                    ${activeColsCount} columnas activas
-                  </span>
-                </div>
-              </div>
-
-              <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onclick="activateDocument('${doc.id}')"
-                  class="flex-1 px-3 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition"
-                >
-                  Abrir tabla
-                </button>
-                <button
-                  type="button"
-                  onclick="activeDocId='${doc.id}'; persistState(); openColumnsModal();"
-                  class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold border border-slate-200 transition"
-                >
-                  Columnas
-                </button>
-                <button
-                  type="button"
-                  onclick="deleteDocument('${doc.id}')"
-                  class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold border border-rose-200 transition"
-                >
-                  Eliminar
-                </button>
-              </div>
-            </div>
-          `;
-        })
-        .join("");
-    }
-
-    function escapeHtml(str) {
-      return String(str ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    function getFilteredRows(doc) {
-      const query = (document.getElementById("table-search-input")?.value || "")
-        .trim()
-        .toLowerCase();
-      if (!query) return doc.rows;
-
-      const activeCols = doc.columns.filter((c) => c.included);
-      return doc.rows.filter((row) =>
-        activeCols.some((col) => String(row[col.key] ?? "").toLowerCase().includes(query))
-      );
-    }
-
-    function clearSearchInput() {
-      const input = document.getElementById("table-search-input");
-      if (input) input.value = "";
-      renderActiveTable();
-    }
-
-    function toggleRowSelection(rowId) {
-      const doc = getActiveDoc();
-      if (!doc) return;
-      const idx = doc.selectedRowIds.indexOf(rowId);
-      if (idx >= 0) {
-        doc.selectedRowIds.splice(idx, 1);
-      } else {
-        doc.selectedRowIds.push(rowId);
-      }
-      persistState();
-      renderActiveTable();
-    }
-
-    function toggleSelectAllFiltered() {
-      const doc = getActiveDoc();
-      if (!doc) return;
-      const filtered = getFilteredRows(doc);
-      const filteredIds = filtered.map((r) => r._rowId);
-      const allSelected =
-        filteredIds.length > 0 && filteredIds.every((id) => doc.selectedRowIds.includes(id));
-
-      if (allSelected) {
-        doc.selectedRowIds = doc.selectedRowIds.filter((id) => !filteredIds.includes(id));
-      } else {
-        const merged = new Set([...doc.selectedRowIds, ...filteredIds]);
-        doc.selectedRowIds = [...merged];
-      }
-      persistState();
-      renderActiveTable();
-    }
-
-    function clearSelectedRows() {
-      const doc = getActiveDoc();
-      if (!doc) return;
-      doc.selectedRowIds = [];
-      persistState();
-      renderActiveTable();
-    }
-
-    function renderColumnChips(doc) {
-      const incEl = document.getElementById("included-columns-chips");
-      const excEl = document.getElementById("excluded-columns-chips");
-      const included = doc.columns.filter((c) => c.included);
-      const excluded = doc.columns.filter((c) => !c.included);
-
-      if (incEl) {
-        incEl.innerHTML = included.length
-          ? included
-              .map(
-                (c) =>
-                  `<span class="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200 font-semibold">${escapeHtml(c.label)}</span>`
-              )
-              .join("")
-          : `<span class="text-slate-400 italic">Ninguna columna activa</span>`;
-      }
-
-      if (excEl) {
-        excEl.innerHTML = excluded.length
-          ? excluded
-              .map(
-                (c) =>
-                  `<span class="px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-800 border border-purple-200 line-through font-medium">${escapeHtml(c.label)}</span>`
-              )
-              .join("")
-          : `<span class="text-slate-400 italic">Ninguna excluida</span>`;
-      }
-    }
-
-    function renderActiveTable() {
-      const doc = getActiveDoc();
-      if (!doc) return;
-
-      renderColumnChips(doc);
-
-      const thead = document.getElementById("clean-table-head");
-      const tbody = document.getElementById("clean-table-body");
-      const countLabel = document.getElementById("rows-count-label");
-      const selCounter = document.getElementById("selection-counter");
-
-      const activeCols = doc.columns.filter((c) => c.included);
-      const filteredRows = getFilteredRows(doc);
-      const selectedSet = new Set(doc.selectedRowIds || []);
-
-      if (selCounter) {
-        selCounter.textContent = `${selectedSet.size} ${
-          selectedSet.size === 1 ? "fila seleccionada" : "filas seleccionadas"
-        }`;
-      }
-
-      if (countLabel) {
-        countLabel.textContent = `Mostrando ${filteredRows.length} de ${doc.rows.length} registros`;
-      }
-
-      if (thead) {
-        const allFilteredSelected =
-          filteredRows.length > 0 && filteredRows.every((r) => selectedSet.has(r._rowId));
-
-        thead.innerHTML = `
-          <tr>
-            <th class="py-3 px-3 w-11 text-center">
-              <input
-                type="checkbox"
-                aria-label="Seleccionar todas las filas filtradas"
-                ${allFilteredSelected ? "checked" : ""}
-                onchange="toggleSelectAllFiltered()"
-                class="w-4 h-4 rounded accent-amber-400 cursor-pointer"
-              />
-            </th>
-            ${activeCols
-              .map(
-                (col) =>
-                  `<th class="py-3 px-4 font-bold tracking-wide whitespace-nowrap">${escapeHtml(
-                    col.label
-                  )}</th>`
-              )
-              .join("")}
-          </tr>
-        `;
-      }
-
-      if (tbody) {
-        if (activeCols.length === 0) {
-          tbody.innerHTML = `
-            <tr>
-              <td colspan="2" class="py-10 px-4 text-center text-slate-500">
-                Todas las columnas están excluidas. Haz clic en <strong>Editar / Eliminar columnas</strong> para activar alguna.
-              </td>
-            </tr>
-          `;
-        } else if (filteredRows.length === 0) {
-          tbody.innerHTML = `
-            <tr>
-              <td colspan="${activeCols.length + 1}" class="py-10 px-4 text-center text-slate-500">
-                No se encontraron filas que coincidan con la búsqueda.
-              </td>
-            </tr>
-          `;
-        } else {
-          tbody.innerHTML = filteredRows
-            .map((row) => {
-              const isSelected = selectedSet.has(row._rowId);
-              return `
-                <tr
-                  onclick="toggleRowSelection(${row._rowId})"
-                  class="cursor-pointer transition-colors ${
-                    isSelected ? "row-selected" : "hover:bg-blue-50/50 bg-white"
-                  }"
-                >
-                  <td class="py-3 px-3 text-center" onclick="event.stopPropagation()">
-                    <input
-                      type="checkbox"
-                      aria-label="Seleccionar fila ${row._rowId}"
-                      ${isSelected ? "checked" : ""}
-                      onchange="toggleRowSelection(${row._rowId})"
-                      class="w-4 h-4 rounded accent-amber-600 cursor-pointer"
-                    />
-                  </td>
-                  ${activeCols
-                    .map((col, i) => {
-                      const val = escapeHtml(row[col.key] ?? "");
-                      const weightClass =
-                        i === 0
-                          ? "font-mono font-bold text-blue-800"
-                          : i === 1
-                          ? "font-semibold text-slate-900"
-                          : "font-medium text-slate-700";
-                      return `<td class="py-3 px-4 ${weightClass} whitespace-nowrap">${val}</td>`;
-                    })
-                    .join("")}
-                </tr>
-              `;
-            })
-            .join("");
+        function handleSearchFocus() {
+            if (searchQuery.trim().length > 0) {
+                renderSearchSuggestionsDropdown();
+            }
         }
-      }
 
-      renderLivePreview(doc, activeCols, filteredRows, selectedSet);
-    }
+        function renderSearchSuggestionsDropdown() {
+            const dropdown = document.getElementById('search-suggestions-dropdown');
+            const list = document.getElementById('search-suggestions-list');
+            const headerLabel = document.getElementById('suggestions-header-label');
+            const matchPill = document.getElementById('search-match-pill');
 
-    function setLivePreviewMode(mode) {
-      livePreviewMode = mode;
-      const tabs = {
-        cards: document.getElementById("preview-tab-cards"),
-        json: document.getElementById("preview-tab-json"),
-        csv: document.getElementById("preview-tab-csv"),
-      };
-      Object.entries(tabs).forEach(([key, btn]) => {
-        if (!btn) return;
-        if (key === mode) {
-          btn.className = "px-3 py-1.5 rounded-lg bg-blue-700 text-white transition";
-        } else {
-          btn.className = "px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition";
-        }
-      });
-      renderActiveTable();
-    }
+            const q = searchQuery.trim();
+            if (!q) {
+                dropdown?.classList.add('hidden');
+                matchPill?.classList.add('hidden');
+                return;
+            }
 
-    function buildCleanObjects(activeCols, filteredRows) {
-      return filteredRows.map((row) => {
-        const obj = {};
-        activeCols.forEach((col) => {
-          obj[col.label] = row[col.key] ?? "";
-        });
-        return obj;
-      });
-    }
+            const doc = getActiveDocument();
+            const matches = getMatchingRowsForQuery(doc, q);
 
-    function buildCsvString(activeCols, filteredRows) {
-      const escapeCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-      const headerLine = activeCols.map((c) => escapeCell(c.label)).join(",");
-      const dataLines = filteredRows.map((row) =>
-        activeCols.map((c) => escapeCell(row[c.key] ?? "")).join(",")
-      );
-      return [headerLine, ...dataLines].join("\n");
-    }
+            if (matchPill) {
+                matchPill.textContent = `${matches.length}`;
+                matchPill.classList.remove('hidden');
+            }
 
-    function renderLivePreview(doc, activeCols, filteredRows, selectedSet) {
-      const container = document.getElementById("live-preview-content");
-      if (!container) return;
+            if (headerLabel) {
+                headerLabel.textContent = matches.length === 1
+                    ? '1 alternativa encontrada'
+                    : `${matches.length} alternativas encontradas para "${q}"`;
+            }
 
-      if (livePreviewMode === "cards") {
-        const previewSlice = filteredRows.slice(0, 12);
-        if (previewSlice.length === 0 || activeCols.length === 0) {
-          container.innerHTML = `<p class="text-xs text-slate-500 py-6 text-center">Sin datos para mostrar en tarjetas.</p>`;
-          return;
-        }
-        container.innerHTML = `
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            ${previewSlice
-              .map((row) => {
-                const isSel = selectedSet.has(row._rowId);
-                return `
-                  <div
-                    onclick="toggleRowSelection(${row._rowId})"
-                    class="cursor-pointer rounded-xl border p-3.5 transition ${
-                      isSel
-                        ? "bg-amber-50 border-amber-400 ring-1 ring-amber-300"
-                        : "bg-slate-50/70 border-slate-200 hover:border-blue-300"
-                    }"
-                  >
-                    <div class="space-y-1 text-xs">
-                      ${activeCols
-                        .map(
-                          (col) => `
-                          <div class="flex items-center justify-between gap-2">
-                            <span class="text-slate-500 font-medium">${escapeHtml(col.label)}:</span>
-                            <span class="font-bold text-slate-900 text-right">${escapeHtml(
-                              row[col.key] ?? ""
-                            )}</span>
-                          </div>
-                        `
-                        )
-                        .join("")}
-                    </div>
-                  </div>
+            if (matches.length === 0) {
+                list.innerHTML = `
+                    <li class="px-4 py-4 text-xs text-slate-500 text-center">
+                        No se encontraron alternativas para "<strong class="text-slate-800">${escapeHtml(q)}</strong>"
+                    </li>
                 `;
-              })
-              .join("")}
-          </div>
-          ${
-            filteredRows.length > 12
-              ? `<p class="text-[11px] text-slate-400 mt-3 text-center">Mostrando 12 tarjetas de ${filteredRows.length} registros filtrados.</p>`
-              : ""
-          }
-        `;
-      } else if (livePreviewMode === "json") {
-        const cleanObjs = buildCleanObjects(activeCols, filteredRows);
-        container.innerHTML = `<pre class="p-3.5 rounded-xl bg-slate-900 text-emerald-300 text-xs overflow-x-auto leading-relaxed">${escapeHtml(
-          JSON.stringify(
-            {
-              documento: doc.headerRefName,
-              totalRegistros: cleanObjs.length,
-              datos: cleanObjs,
-            },
-            null,
-            2
-          )
-        )}</pre>`;
-      } else {
-        const csvText = buildCsvString(activeCols, filteredRows);
-        container.innerHTML = `<pre class="p-3.5 rounded-xl bg-slate-900 text-sky-200 text-xs overflow-x-auto leading-relaxed">${escapeHtml(
-          csvText
-        )}</pre>`;
-      }
-    }
+                dropdown.classList.remove('hidden');
+                return;
+            }
 
-    // Modal de edición / eliminación de columnas por documento
-    function openColumnsModal() {
-      const doc = getActiveDoc();
-      if (!doc) return;
-      const modal = document.getElementById("columns-modal");
-      const titleEl = document.getElementById("columns-modal-doc-title");
-      if (titleEl) titleEl.textContent = doc.headerRefName;
+            const pvKey = doc.pvColumnKey || 'pv';
+            const topMatches = matches.slice(0, 12);
 
-      renderColumnsModalList(doc);
-      if (modal) {
-        modal.classList.remove("hidden");
-        modal.classList.add("flex");
-      }
-    }
+            list.innerHTML = topMatches.map((row, idx) => {
+                const isSelected = selectedRowIds.has(row.id);
+                const isHighlighted = idx === activeSuggestionIndex;
+                const primaryName = row.name || row[doc.columns.find(c => c.visible)?.key] || `Fila #${row.id}`;
+                const codeBadge = row.code ? `<span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${highlightQueryMatch(row.code, q)}</span>` : '';
+                const distVal = row.distPrice !== undefined ? `S/ ${Number(row.distPrice).toFixed(2)}` : '';
+                const svVal = row.sv !== undefined ? `SV ${Number(row.sv).toFixed(2)}` : '';
+                const pvVal = row[pvKey] !== undefined ? `${Number(row[pvKey]).toFixed(2)} PV` : '';
 
-    function closeColumnsModal() {
-      const modal = document.getElementById("columns-modal");
-      if (modal) {
-        modal.classList.add("hidden");
-        modal.classList.remove("flex");
-      }
-      renderActiveTable();
-      renderUploadedDocumentsPage();
-    }
+                return `
+                    <li data-suggestion-idx="${idx}"
+                        class="px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                            isHighlighted ? 'bg-blue-50' : 'hover:bg-slate-50'
+                        }">
+                        <div onclick="chooseSearchSuggestion(${row.id})" class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5">
+                                ${codeBadge}
+                                <p class="text-xs font-bold text-slate-900 truncate">
+                                    ${highlightQueryMatch(primaryName, q)}
+                                </p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 mt-0.5 text-[11px]">
+                                ${distVal ? `<span class="font-semibold text-slate-700">${distVal}</span>` : ''}
+                                ${svVal ? `<span class="text-emerald-700 font-medium">${svVal}</span>` : ''}
+                                ${pvVal ? `<span class="px-1.5 py-0.2 rounded bg-blue-100 text-blue-800 font-extrabold">${pvVal}</span>` : ''}
+                            </div>
+                        </div>
 
-    function renderColumnsModalList(doc) {
-      const listEl = document.getElementById("columns-modal-list");
-      if (!listEl) return;
+                        <button type="button" onclick="quickSelectFromSuggestion(event, ${row.id})"
+                            class="shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-all ${
+                                isSelected
+                                    ? 'bg-emerald-600 text-white'
+                                    : 'bg-blue-50 hover:bg-blue-700 text-blue-700 hover:text-white border border-blue-200'
+                            }">
+                            <i data-lucide="${isSelected ? 'check' : 'plus'}" class="w-3.5 h-3.5"></i>
+                            <span>${isSelected ? 'Seleccionado' : 'Sumar PV'}</span>
+                        </button>
+                    </li>
+                `;
+            }).join('');
 
-      listEl.innerHTML = doc.columns
-        .map(
-          (col, idx) => `
-          <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50/70">
-            <div class="flex items-center gap-2.5 flex-1 min-w-[180px]">
-              <input
-                type="checkbox"
-                ${col.included ? "checked" : ""}
-                onchange="toggleColumnIncluded(${idx}, this.checked)"
-                class="w-4 h-4 rounded accent-blue-700 cursor-pointer"
-              />
-              <input
-                type="text"
-                value="${escapeHtml(col.label)}"
-                onchange="renameColumn(${idx}, this.value)"
-                class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600"
-              />
-            </div>
+            dropdown.classList.remove('hidden');
+            lucide.createIcons();
+        }
 
-            <div class="flex items-center gap-2">
-              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-                col.included
-                  ? "bg-blue-100 text-blue-800"
-                  : "bg-purple-100 text-purple-800"
-              }">
-                ${col.included ? "Incluida" : "Excluida"}
-              </span>
-              <button
-                type="button"
-                onclick="removeColumnFromDoc(${idx})"
-                class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold"
-              >
-                Eliminar
-              </button>
-            </div>
-          </div>
-        `
-        )
-        .join("");
-    }
+        function handleSearchKeydown(event) {
+            const dropdown = document.getElementById('search-suggestions-dropdown');
+            if (!dropdown || dropdown.classList.contains('hidden')) return;
 
-    function toggleColumnIncluded(colIdx, isIncluded) {
-      const doc = getActiveDoc();
-      if (!doc || !doc.columns[colIdx]) return;
-      doc.columns[colIdx].included = Boolean(isIncluded);
-      persistState();
-      renderColumnsModalList(doc);
-      renderActiveTable();
-    }
+            const items = dropdown.querySelectorAll('li[data-suggestion-idx]');
+            if (items.length === 0) return;
 
-    function renameColumn(colIdx, newLabel) {
-      const doc = getActiveDoc();
-      if (!doc || !doc.columns[colIdx]) return;
-      const trimmed = newLabel.trim();
-      if (!trimmed) return;
-      doc.columns[colIdx].label = trimmed;
-      persistState();
-      renderActiveTable();
-    }
+            if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                activeSuggestionIndex = (activeSuggestionIndex + 1) % items.length;
+                renderSearchSuggestionsDropdown();
+                items[activeSuggestionIndex]?.scrollIntoView({ block: 'nearest' });
+            } else if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                activeSuggestionIndex = activeSuggestionIndex <= 0 ? items.length - 1 : activeSuggestionIndex - 1;
+                renderSearchSuggestionsDropdown();
+                items[activeSuggestionIndex]?.scrollIntoView({ block: 'nearest' });
+            } else if (event.key === 'Enter') {
+                if (activeSuggestionIndex >= 0) {
+                    event.preventDefault();
+                    const matches = getMatchingRowsForQuery(getActiveDocument(), searchQuery.trim()).slice(0, 12);
+                    const chosen = matches[activeSuggestionIndex];
+                    if (chosen) chooseSearchSuggestion(chosen.id);
+                }
+            } else if (event.key === 'Escape') {
+                dropdown.classList.add('hidden');
+            }
+        }
 
-    function removeColumnFromDoc(colIdx) {
-      const doc = getActiveDoc();
-      if (!doc || !doc.columns[colIdx]) return;
-      doc.columns.splice(colIdx, 1);
-      persistState();
-      renderColumnsModalList(doc);
-      renderActiveTable();
-      showToast("Columna eliminada del documento.", "info");
-    }
+        // Al hacer clic en una alternativa: enfoca/filtra la fila y la selecciona automáticamente
+        function chooseSearchSuggestion(rowId) {
+            const doc = getActiveDocument();
+            const row = doc.rows.find(r => r.id === rowId);
+            if (!row) return;
 
-    function addCustomColumnToActiveDoc() {
-      const doc = getActiveDoc();
-      const input = document.getElementById("new-column-label-input");
-      if (!doc || !input) return;
-      const label = input.value.trim();
-      if (!label) {
-        showToast("Escribe un nombre para la nueva columna.", "warn");
-        return;
-      }
+            const label = row.name || row[doc.columns.find(c => c.visible)?.key] || `Fila #${row.id}`;
+            selectedSuggestionFilterRowId = rowId;
+            searchQuery = label;
+            document.getElementById('table-search-input').value = label;
+            document.getElementById('clear-search-btn')?.classList.remove('hidden');
+            document.getElementById('search-suggestions-dropdown')?.classList.add('hidden');
 
-      const baseKey = label
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[^a-z0-9]+/g, "_")
-        .replace(/^_|_$/g, "") || "col_extra";
+            const banner = document.getElementById('active-suggestion-banner');
+            const bannerText = document.getElementById('active-suggestion-text');
+            if (banner && bannerText) {
+                bannerText.textContent = label;
+                banner.classList.remove('hidden');
+            }
 
-      let uniqueKey = baseKey;
-      let suffix = 1;
-      while (doc.columns.some((c) => c.key === uniqueKey)) {
-        uniqueKey = `${baseKey}_${suffix++}`;
-      }
+            // Selecciona también la fila para que sume su PV automáticamente
+            selectedRowIds.add(rowId);
 
-      doc.columns.push({
-        key: uniqueKey,
-        label,
-        included: true,
-        highlightedExcluded: false,
-      });
-      doc.rows.forEach((r) => {
-        if (r[uniqueKey] === undefined) r[uniqueKey] = "—";
-      });
+            renderTable();
+            updateSelectionAndPvSummary();
+            renderPreviewPanel();
+            showToast(`Seleccionado: ${label}`);
+        }
 
-      input.value = "";
-      persistState();
-      renderColumnsModalList(doc);
-      renderActiveTable();
-      showToast(`Columna "${label}" agregada.`, "success");
-    }
+        // Botón rápido dentro del desplegable para seleccionar/deseleccionar y sumar PV sin cerrar búsqueda
+        function quickSelectFromSuggestion(event, rowId) {
+            event.stopPropagation();
+            toggleRowSelection(rowId);
+            renderSearchSuggestionsDropdown();
+        }
 
-    function resetDefaultColumnsForActiveDoc() {
-      const doc = getActiveDoc();
-      if (!doc) return;
-      doc.columns = cloneDefaultColumns();
-      persistState();
-      renderColumnsModalList(doc);
-      renderActiveTable();
-      showToast("Columnas restauradas según referencia DXN.", "success");
-    }
+        function clearSearchFilter() {
+            searchQuery = '';
+            selectedSuggestionFilterRowId = null;
+            activeSuggestionIndex = -1;
+            const input = document.getElementById('table-search-input');
+            if (input) input.value = '';
+            document.getElementById('clear-search-btn')?.classList.add('hidden');
+            document.getElementById('search-match-pill')?.classList.add('hidden');
+            document.getElementById('search-suggestions-dropdown')?.classList.add('hidden');
+            document.getElementById('active-suggestion-banner')?.classList.add('hidden');
+            renderTable();
+            renderPreviewPanel();
+        }
 
-    // Exportación a CSV y JSON
-    function downloadFile(content, fileName, mimeType) {
-      const blob = new Blob([content], { type: mimeType });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-    }
-
-    function exportActiveCSV() {
-      const doc = getActiveDoc();
-      if (!doc) return;
-      const activeCols = doc.columns.filter((c) => c.included);
-      const filteredRows = getFilteredRows(doc);
-      const csvContent = buildCsvString(activeCols, filteredRows);
-      const safeSlug = doc.headerRefName.slice(0, 36).replace(/[^a-zA-Z0-9_-]+/g, "_");
-      downloadFile("\uFEFF" + csvContent, `${safeSlug}_limpio.csv`, "text/csv;charset=utf-8;");
-      showToast("CSV exportado correctamente.", "success");
-    }
-
-    function exportActiveJSON() {
-      const doc = getActiveDoc();
-      if (!doc) return;
-      const activeCols = doc.columns.filter((c) => c.included);
-      const filteredRows = getFilteredRows(doc);
-      const payload = {
-        referenciaCabecera: doc.headerRefName,
-        archivoOrigen: doc.fileName,
-        columnasActivas: activeCols.map((c) => c.label),
-        columnasExcluidas: doc.columns.filter((c) => !c.included).map((c) => c.label),
-        totalRegistros: filteredRows.length,
-        registros: buildCleanObjects(activeCols, filteredRows),
-      };
-      const safeSlug = doc.headerRefName.slice(0, 36).replace(/[^a-zA-Z0-9_-]+/g, "_");
-      downloadFile(JSON.stringify(payload, null, 2), `${safeSlug}_limpio.json`, "application/json");
-      showToast("JSON exportado correctamente.", "success");
-    }
-
-    // Módulo de Captura de Datos desde DNI (Azul / Amarillo)
-    function selectDniType(typeName) {
-      selectedDniType = typeName;
-      const input = document.getElementById("dni-tipo-input");
-      if (input) input.value = typeName;
-
-      const btnAzul = document.getElementById("dni-type-azul");
-      const btnAmarillo = document.getElementById("dni-type-amarillo");
-
-      if (typeName === "DNI Azul") {
-        btnAzul.className = "px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-700 text-white transition";
-        btnAmarillo.className =
-          "px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300 transition";
-      } else {
-        btnAmarillo.className =
-          "px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500 text-slate-950 transition";
-        btnAzul.className =
-          "px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-100 text-blue-900 border border-blue-200 transition";
-      }
-    }
-
-    async function startDniCamera() {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        showToast("Tu navegador no soporta cámara directa; usa 'Cargar imagen DNI'.", "warn");
-        return;
-      }
-      try {
-        stopDniCamera();
-        dniStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" } },
-          audio: false,
+        // Cerrar desplegable de búsqueda al hacer clic fuera
+        document.addEventListener('click', (e) => {
+            const wrapper = document.getElementById('search-autocomplete-wrapper');
+            if (wrapper && !wrapper.contains(e.target)) {
+                document.getElementById('search-suggestions-dropdown')?.classList.add('hidden');
+            }
         });
-        const video = document.getElementById("dni-video");
-        const img = document.getElementById("dni-preview-img");
-        const ph = document.getElementById("dni-placeholder-text");
-        if (img) img.classList.add("hidden");
-        if (ph) ph.classList.add("hidden");
-        if (video) {
-          video.srcObject = dniStream;
-          video.classList.remove("hidden");
+
+        // =========================================================================
+        // 5. RENDERIZADO DE TABLA CON CABECERA AZUL STICKY Y SELECCIÓN DE FILAS
+        // =========================================================================
+        function parseNumericCell(val) {
+            if (typeof val === 'number') return isNaN(val) ? 0 : val;
+            if (val === null || val === undefined) return 0;
+            const cleaned = String(val).replace(/S\/|PV|SV|\s|,/gi, '').trim();
+            const num = parseFloat(cleaned);
+            return isNaN(num) ? 0 : num;
         }
-        showToast("Cámara activada para captura de DNI.", "success");
-      } catch (err) {
-        console.error("Error cámara DNI:", err);
-        showToast("No se pudo acceder a la cámara. Puedes cargar una imagen.", "warn");
-      }
-    }
 
-    function captureDniPhoto() {
-      const video = document.getElementById("dni-video");
-      const canvas = document.getElementById("dni-canvas");
-      const img = document.getElementById("dni-preview-img");
-      if (!video || video.classList.contains("hidden") || !video.videoWidth || !canvas) {
-        showToast("Primero activa la cámara para capturar una foto.", "warn");
-        return;
-      }
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
-      if (img) {
-        img.src = dataUrl;
-        img.classList.remove("hidden");
-      }
-      video.classList.add("hidden");
-      stopDniCamera();
-      showToast("Foto del DNI capturada. Completa o verifica los datos.", "success");
-    }
-
-    function stopDniCamera() {
-      if (dniStream) {
-        dniStream.getTracks().forEach((track) => track.stop());
-        dniStream = null;
-      }
-      const video = document.getElementById("dni-video");
-      if (video) {
-        video.srcObject = null;
-        video.classList.add("hidden");
-      }
-    }
-
-    function handleDniImageUpload(event) {
-      const file = event.target.files && event.target.files[0];
-      event.target.value = "";
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        stopDniCamera();
-        const img = document.getElementById("dni-preview-img");
-        const ph = document.getElementById("dni-placeholder-text");
-        if (img) {
-          img.src = e.target.result;
-          img.classList.remove("hidden");
+        function formatCellDisplay(colKey, val) {
+            if (val === null || val === undefined || val === '') return '—';
+            if (colKey === 'distPrice' || colKey === 'retailPrice') {
+                const n = parseNumericCell(val);
+                return `S/ ${n.toFixed(2)}`;
+            }
+            if (colKey === 'sv' || colKey === 'pv') {
+                const n = parseNumericCell(val);
+                return n.toFixed(2);
+            }
+            return escapeHtml(val);
         }
-        if (ph) ph.classList.add("hidden");
-        showToast("Imagen del DNI cargada.", "success");
-      };
-      reader.readAsDataURL(file);
-    }
 
-    function clearDniForm() {
-      ["dni-numero-input", "dni-ap-pat-input", "dni-ap-mat-input", "dni-nombres-input", "dni-nacimiento-input", "dni-direccion-input"].forEach(
-        (id) => {
-          const el = document.getElementById(id);
-          if (el) el.value = "";
+        function renderPvColumnSelector() {
+            const doc = getActiveDocument();
+            const select = document.getElementById('pv-column-selector');
+            if (!select) return;
+
+            select.innerHTML = doc.columns.map(col => `
+                <option value="${col.key}" ${doc.pvColumnKey === col.key ? 'selected' : ''}>
+                    ${escapeHtml(col.label)}
+                </option>
+            `).join('');
+
+            const badge = document.getElementById('pv-col-badge');
+            const activeCol = doc.columns.find(c => c.key === doc.pvColumnKey);
+            if (badge) badge.textContent = activeCol ? activeCol.label : 'PV';
         }
-      );
-      const img = document.getElementById("dni-preview-img");
-      const ph = document.getElementById("dni-placeholder-text");
-      if (img) {
-        img.src = "";
-        img.classList.add("hidden");
-      }
-      if (ph) ph.classList.remove("hidden");
-    }
 
-    function saveDniRecord(event) {
-      event.preventDefault();
-      const numero = (document.getElementById("dni-numero-input")?.value || "").trim();
-      const apPat = (document.getElementById("dni-ap-pat-input")?.value || "").trim();
-      const apMat = (document.getElementById("dni-ap-mat-input")?.value || "").trim();
-      const nombres = (document.getElementById("dni-nombres-input")?.value || "").trim();
-      const nacimiento = (document.getElementById("dni-nacimiento-input")?.value || "").trim();
-      const direccion = (document.getElementById("dni-direccion-input")?.value || "").trim();
+        function handlePvColumnChange(colKey) {
+            const doc = getActiveDocument();
+            doc.pvColumnKey = colKey;
+            saveDocumentsToStorage();
+            renderPvColumnSelector();
+            updateSelectionAndPvSummary();
+            renderTable();
+        }
 
-      if (!/^\d{8}$/.test(numero)) {
-        showToast("El número de DNI debe tener 8 dígitos.", "warn");
-        return;
-      }
+        function renderTable() {
+            const doc = getActiveDocument();
+            const thead = document.getElementById('price-table-head');
+            const tbody = document.getElementById('price-table-body');
+            if (!thead || !tbody) return;
 
-      const record = {
-        id: `dni-${Date.now()}`,
-        tipo: selectedDniType,
-        numero,
-        apellidosNombres: `${apPat} ${apMat}, ${nombres}`.trim(),
-        nacimiento: nacimiento || "—",
-        direccion: direccion || "—",
-        registradoEn: new Date().toLocaleString("es-PE"),
-      };
+            const visibleCols = doc.columns.filter(c => c.visible);
+            const rows = getFilteredTableRows();
 
-      dniRecords.unshift(record);
-      persistState();
-      renderDniRecords();
-      clearDniForm();
-      showToast(`Registro ${record.tipo} (${record.numero}) guardado.`, "success");
-    }
+            // Actualizar cabecera del documento activo
+            document.getElementById('active-doc-title').textContent = doc.title;
+            document.getElementById('active-doc-meta').textContent = `${doc.rows.length} filas • ${visibleCols.length} columnas visibles`;
 
-    function deleteDniRecord(id) {
-      dniRecords = dniRecords.filter((r) => r.id !== id);
-      persistState();
-      renderDniRecords();
-      showToast("Registro DNI eliminado.", "info");
-    }
+            // Cabecera azul fija (sticky top-0)
+            thead.innerHTML = `
+                <tr>
+                    <th class="py-3 px-3 w-10 text-center">
+                        <input type="checkbox" id="select-all-checkbox"
+                            onchange="toggleAllVisibleCheckbox(this.checked)"
+                            class="w-4 h-4 rounded accent-amber-400 cursor-pointer">
+                    </th>
+                    <th class="py-3 px-2 w-10 text-center text-[11px] font-bold uppercase tracking-wider">#</th>
+                    ${visibleCols.map(col => {
+                        const isNumeric = ['distPrice', 'retailPrice', 'sv', 'pv'].includes(col.key) || col.key === doc.pvColumnKey;
+                        return `
+                            <th class="py-3 px-3 text-[11px] font-extrabold uppercase tracking-wider whitespace-nowrap ${isNumeric ? 'text-right' : 'text-left'}">
+                                ${escapeHtml(col.label)}
+                            </th>
+                        `;
+                    }).join('')}
+                </tr>
+            `;
 
-    function renderDniRecords() {
-      const countEl = document.getElementById("dni-records-count");
-      const listEl = document.getElementById("dni-records-list");
-      if (countEl) countEl.textContent = String(dniRecords.length);
-      if (!listEl) return;
+            if (rows.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="${visibleCols.length + 2}" class="py-10 px-4 text-center text-slate-500">
+                            <p class="text-sm font-bold text-slate-700">No hay filas que coincidan con tu búsqueda</p>
+                            <button type="button" onclick="clearSearchFilter()" class="mt-2 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 text-xs font-bold">
+                                Mostrar todas las filas
+                            </button>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
 
-      if (dniRecords.length === 0) {
-        listEl.innerHTML = `<p class="text-xs text-slate-500 col-span-full py-3">Aún no hay registros DNI guardados.</p>`;
-        return;
-      }
+            tbody.innerHTML = rows.map((row, idx) => {
+                const isSelected = selectedRowIds.has(row.id);
+                return `
+                    <tr onclick="toggleRowSelection(${row.id})"
+                        class="cursor-pointer transition-colors ${
+                            isSelected
+                                ? 'bg-amber-100/90 hover:bg-amber-100 border-l-4 border-l-amber-500 font-semibold'
+                                : 'bg-white hover:bg-blue-50/60'
+                        }">
+                        <td class="py-2.5 px-3 text-center" onclick="event.stopPropagation()">
+                            <input type="checkbox" ${isSelected ? 'checked' : ''}
+                                onchange="toggleRowSelection(${row.id})"
+                                class="w-4 h-4 rounded accent-blue-700 cursor-pointer">
+                        </td>
+                        <td class="py-2.5 px-2 text-center text-[11px] font-mono text-slate-400">${idx + 1}</td>
+                        ${visibleCols.map(col => {
+                            const isNumeric = ['distPrice', 'retailPrice', 'sv', 'pv'].includes(col.key) || col.key === doc.pvColumnKey;
+                            const isPvCol = col.key === doc.pvColumnKey;
+                            const rawVal = row[col.key];
+                            const formatted = formatCellDisplay(col.key, rawVal);
+                            const displayHtml = (!isNumeric && searchQuery.trim())
+                                ? highlightQueryMatch(rawVal ?? '—', searchQuery.trim())
+                                : formatted;
 
-      listEl.innerHTML = dniRecords
-        .map(
-          (r) => `
-          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-1.5 text-xs">
-            <div class="flex items-center justify-between gap-2">
-              <span class="px-2 py-0.5 rounded-full font-bold ${
-                r.tipo === "DNI Amarillo"
-                  ? "bg-amber-200 text-amber-950"
-                  : "bg-blue-100 text-blue-900"
-              }">${escapeHtml(r.tipo)}</span>
-              <span class="font-mono font-extrabold text-slate-900">${escapeHtml(r.numero)}</span>
-            </div>
-            <p class="font-bold text-slate-900 text-sm">${escapeHtml(r.apellidosNombres)}</p>
-            <p class="text-slate-600">Nac.: ${escapeHtml(r.nacimiento)} · Dir.: ${escapeHtml(r.direccion)}</p>
-            <div class="pt-1.5 flex items-center justify-between text-[11px] text-slate-400">
-              <span>${escapeHtml(r.registradoEn)}</span>
-              <button
-                type="button"
-                onclick="deleteDniRecord('${r.id}')"
-                class="text-rose-600 hover:underline font-semibold"
-              >
-                Eliminar
-              </button>
-            </div>
-          </div>
-        `
-        )
-        .join("");
-    }
+                            return `
+                                <td class="py-2.5 px-3 ${isNumeric ? 'text-right tabular-nums' : 'text-left'} ${
+                                    isPvCol
+                                        ? (isSelected ? 'font-extrabold text-blue-800 bg-amber-200/50' : 'font-extrabold text-blue-700')
+                                        : 'text-slate-800'
+                                }">
+                                    ${displayHtml}
+                                </td>
+                            `;
+                        }).join('')}
+                    </tr>
+                `;
+            }).join('');
 
-    function renderWorkspace() {
-      const doc = getActiveDoc();
-      if (!doc) return;
+            // Sincronizar estado del checkbox "seleccionar todos"
+            const allVisibleSelected = rows.length > 0 && rows.every(r => selectedRowIds.has(r.id));
+            const masterCb = document.getElementById('select-all-checkbox');
+            if (masterCb) masterCb.checked = allVisibleSelected;
+        }
 
-      const headerRefEl = document.getElementById("active-doc-header-ref");
-      const metaEl = document.getElementById("active-doc-meta");
+        function toggleRowSelection(rowId) {
+            if (selectedRowIds.has(rowId)) {
+                selectedRowIds.delete(rowId);
+            } else {
+                selectedRowIds.add(rowId);
+            }
+            renderTable();
+            updateSelectionAndPvSummary();
+            renderPreviewPanel();
+        }
 
-      if (headerRefEl) headerRefEl.textContent = doc.headerRefName;
-      if (metaEl) {
-        metaEl.textContent = `${doc.subtitle || ""} · Archivo: ${doc.fileName} · Subido: ${doc.uploadedAt}`;
-      }
+        function toggleAllVisibleCheckbox(checked) {
+            const visibleRows = getFilteredTableRows();
+            if (checked) {
+                visibleRows.forEach(r => selectedRowIds.add(r.id));
+            } else {
+                visibleRows.forEach(r => selectedRowIds.delete(r.id));
+            }
+            renderTable();
+            updateSelectionAndPvSummary();
+            renderPreviewPanel();
+        }
 
-      renderActiveTable();
-    }
+        function selectAllVisibleRows() {
+            const visibleRows = getFilteredTableRows();
+            visibleRows.forEach(r => selectedRowIds.add(r.id));
+            renderTable();
+            updateSelectionAndPvSummary();
+            renderPreviewPanel();
+            showToast(`${visibleRows.length} filas seleccionadas`);
+        }
 
-    // Inicialización de la aplicación
-    document.addEventListener("DOMContentLoaded", () => {
-      loadState();
-      updateDocumentsBadge();
-      renderWorkspace();
-      renderUploadedDocumentsPage();
-      renderDniRecords();
-    });
-  </script>
+        function clearRowSelection() {
+            selectedRowIds.clear();
+            renderTable();
+            updateSelectionAndPvSummary();
+            renderPreviewPanel();
+            showToast('Selección limpiada');
+        }
+
+        // =========================================================================
+        // 6. CÁLCULO Y VISUALIZACIÓN DE SUMA "PV" DEBAJO DE FILAS SELECCIONADAS
+        // =========================================================================
+        function updateSelectionAndPvSummary() {
+            const doc = getActiveDocument();
+            const pvKey = doc.pvColumnKey || 'pv';
+
+            const selectedRows = doc.rows.filter(r => selectedRowIds.has(r.id));
+            const count = selectedRows.length;
+
+            let totalPv = 0;
+            let totalSv = 0;
+            let totalPrice = 0;
+
+            selectedRows.forEach(row => {
+                totalPv += parseNumericCell(row[pvKey]);
+                totalSv += parseNumericCell(row.sv);
+                totalPrice += parseNumericCell(row.distPrice);
+            });
+
+            document.getElementById('selected-rows-count').textContent = count;
+            document.getElementById('selected-pv-sum').textContent = totalPv.toFixed(2);
+            document.getElementById('selected-sv-sum').textContent = totalSv.toFixed(2);
+            document.getElementById('selected-price-sum').textContent = totalPrice.toFixed(2);
+
+            const copyBtn = document.getElementById('btn-copy-selection');
+            const clearBtn = document.getElementById('btn-clear-selection');
+            if (copyBtn) copyBtn.disabled = count === 0;
+            if (clearBtn) clearBtn.disabled = count === 0;
+
+            const pillsWrap = document.getElementById('selected-items-pills');
+            if (pillsWrap) {
+                if (count === 0) {
+                    pillsWrap.classList.add('hidden');
+                    pillsWrap.innerHTML = '';
+                } else {
+                    pillsWrap.classList.remove('hidden');
+                    pillsWrap.innerHTML = selectedRows.map(r => {
+                        const label = r.name || r[doc.columns.find(c => c.visible)?.key] || `Fila #${r.id}`;
+                        const pvVal = parseNumericCell(r[pvKey]).toFixed(2);
+                        return `
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-semibold text-slate-800">
+                                <span class="truncate max-w-[160px]">${escapeHtml(label)}</span>
+                                <span class="font-extrabold text-blue-700">${pvVal} PV</span>
+                                <button type="button" onclick="toggleRowSelection(${r.id})" class="text-slate-400 hover:text-rose-600">
+                                    <i data-lucide="x" class="w-3 h-3"></i>
+                                </button>
+                            </span>
+                        `;
+                    }).join('');
+                    lucide.createIcons();
+                }
+            }
+        }
+
+        function copySelectedSummary() {
+            const doc = getActiveDocument();
+            const pvKey = doc.pvColumnKey || 'pv';
+            const selectedRows = doc.rows.filter(r => selectedRowIds.has(r.id));
+            if (selectedRows.length === 0) return;
+
+            let totalPv = 0;
+            let totalSv = 0;
+            let totalPrice = 0;
+
+            const lines = selectedRows.map((r, i) => {
+                const name = r.name || r[doc.columns.find(c => c.visible)?.key] || `Fila ${i + 1}`;
+                const pv = parseNumericCell(r[pvKey]);
+                const sv = parseNumericCell(r.sv);
+                const price = parseNumericCell(r.distPrice);
+                totalPv += pv;
+                totalSv += sv;
+                totalPrice += price;
+                return `${i + 1}. ${name} | S/ ${price.toFixed(2)} | SV ${sv.toFixed(2)} | PV ${pv.toFixed(2)}`;
+            });
+
+            const summaryText = [
+                `SELECCIÓN - ${doc.title}`,
+                `Filas seleccionadas: ${selectedRows.length}`,
+                `----------------------------------------`,
+                ...lines,
+                `----------------------------------------`,
+                `SUMA TOTAL PV: ${totalPv.toFixed(2)} PV`,
+                `SUMA TOTAL SV: ${totalSv.toFixed(2)} SV`,
+                `TOTAL IMPORTE: S/ ${totalPrice.toFixed(2)}`
+            ].join('\n');
+
+            const ta = document.createElement('textarea');
+            ta.value = summaryText;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('Resumen y suma de PV copiados');
+        }
+
+        // =========================================================================
+        // 7. PANEL DE VISTA PREVIA Y EXPORTACIÓN (CSV / JSON)
+        // =========================================================================
+        function setPreviewMode(mode) {
+            previewMode = mode;
+            ['cards', 'doc', 'json', 'csv'].forEach(m => {
+                const btn = document.getElementById(`prev-tab-${m}`);
+                if (!btn) return;
+                btn.className = m === mode
+                    ? 'px-2.5 py-1 rounded-md bg-white text-blue-700 shadow-2xs transition-all'
+                    : 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition-all';
+            });
+            renderPreviewPanel();
+        }
+
+        function renderPreviewPanel() {
+            const doc = getActiveDocument();
+            const container = document.getElementById('preview-content-area');
+            const footer = document.getElementById('preview-footer-info');
+            if (!container) return;
+
+            const visibleCols = doc.columns.filter(c => c.visible);
+            const rowsToPreview = selectedRowIds.size > 0
+                ? doc.rows.filter(r => selectedRowIds.has(r.id))
+                : getFilteredTableRows();
+
+            if (footer) {
+                footer.textContent = selectedRowIds.size > 0
+                    ? `Vista previa de ${rowsToPreview.length} fila(s) seleccionada(s)`
+                    : `Mostrando ${rowsToPreview.length} registro(s)`;
+            }
+
+            if (previewMode === 'cards') {
+                if (rowsToPreview.length === 0) {
+                    container.innerHTML = `<p class="text-xs text-slate-400 text-center py-8">Sin registros para mostrar</p>`;
+                    return;
+                }
+                container.innerHTML = `
+                    <div class="space-y-2.5">
+                        ${rowsToPreview.slice(0, 30).map(row => {
+                            const isSel = selectedRowIds.has(row.id);
+                            return `
+                                <div onclick="toggleRowSelection(${row.id})"
+                                    class="cursor-pointer p-3 rounded-xl border transition-all ${
+                                        isSel ? 'bg-amber-50 border-amber-400 shadow-2xs' : 'bg-white border-slate-200 hover:border-blue-300'
+                                    }">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <p class="text-xs font-extrabold text-slate-900">${escapeHtml(row.name || row[visibleCols[0]?.key] || 'Registro')}</p>
+                                        ${row[doc.pvColumnKey] !== undefined ? `
+                                            <span class="px-2 py-0.5 rounded-md bg-blue-700 text-white text-[11px] font-extrabold shrink-0">
+                                                ${parseNumericCell(row[doc.pvColumnKey]).toFixed(2)} PV
+                                            </span>
+                                        ` : ''}
+                                    </div>
+                                    <div class="mt-2 grid grid-cols-2 gap-1.5 text-[11px]">
+                                        ${visibleCols.filter(c => c.key !== 'name' && c.key !== doc.pvColumnKey).map(c => `
+                                            <div class="bg-slate-50 px-2 py-1 rounded-md border border-slate-100 flex justify-between gap-1">
+                                                <span class="text-slate-500 truncate">${escapeHtml(c.label)}:</span>
+                                                <span class="font-bold text-slate-800 shrink-0">${formatCellDisplay(c.key, row[c.key])}</span>
+                                            </div>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+            } else if (previewMode === 'doc') {
+                container.innerHTML = `
+                    <div class="bg-white border border-slate-300 rounded-xl p-4 shadow-2xs space-y-3 text-xs">
+                        <div class="border-b-2 border-blue-700 pb-2">
+                            <p class="text-[10px] font-bold uppercase text-blue-700">Vista Previa Documento Oficial</p>
+                            <h4 class="font-extrabold text-slate-900 text-xs mt-0.5">${escapeHtml(doc.title)}</h4>
+                        </div>
+                        <div class="divide-y divide-slate-100">
+                            ${rowsToPreview.slice(0, 35).map((r, i) => `
+                                <div class="py-1.5 flex items-center justify-between gap-2">
+                                    <span class="text-slate-700 truncate">${i + 1}. ${escapeHtml(r.name || r[visibleCols[0]?.key] || '')}</span>
+                                    <span class="font-mono font-bold text-slate-900 shrink-0">
+                                        ${r.distPrice !== undefined ? `S/${Number(r.distPrice).toFixed(2)} • ` : ''}${parseNumericCell(r[doc.pvColumnKey]).toFixed(2)} PV
+                                    </span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            } else if (previewMode === 'json') {
+                const exportData = rowsToPreview.map(row => {
+                    const obj = {};
+                    visibleCols.forEach(c => { obj[c.label] = row[c.key]; });
+                    return obj;
+                });
+                container.innerHTML = `<pre class="text-[11px] font-mono bg-slate-900 text-emerald-300 p-3.5 rounded-xl overflow-x-auto">${escapeHtml(JSON.stringify(exportData, null, 2))}</pre>`;
+            } else if (previewMode === 'csv') {
+                const csvText = buildCsvString(visibleCols, rowsToPreview);
+                container.innerHTML = `<pre class="text-[11px] font-mono bg-slate-900 text-sky-200 p-3.5 rounded-xl overflow-x-auto whitespace-pre">${escapeHtml(csvText)}</pre>`;
+            }
+        }
+
+        function buildCsvString(visibleCols, rows) {
+            const header = visibleCols.map(c => `"${c.label.replace(/"/g, '""')}"`).join(',');
+            const body = rows.map(r => visibleCols.map(c => {
+                const val = r[c.key] ?? '';
+                return `"${String(val).replace(/"/g, '""')}"`;
+            }).join(',')).join('\n');
+            return `${header}\n${body}`;
+        }
+
+        function exportActiveDocCSV() {
+            const doc = getActiveDocument();
+            const visibleCols = doc.columns.filter(c => c.visible);
+            const rows = selectedRowIds.size > 0
+                ? doc.rows.filter(r => selectedRowIds.has(r.id))
+                : getFilteredTableRows();
+            const csv = buildCsvString(visibleCols, rows);
+            downloadBlob(csv, 'text/csv;charset=utf-8;', `${doc.id}.csv`);
+            showToast('Archivo CSV exportado');
+        }
+
+        function exportActiveDocJSON() {
+            const doc = getActiveDocument();
+            const visibleCols = doc.columns.filter(c => c.visible);
+            const rows = selectedRowIds.size > 0
+                ? doc.rows.filter(r => selectedRowIds.has(r.id))
+                : getFilteredTableRows();
+            const data = rows.map(r => {
+                const o = {};
+                visibleCols.forEach(c => { o[c.label] = r[c.key]; });
+                return o;
+            });
+            downloadBlob(JSON.stringify(data, null, 2), 'application/json', `${doc.id}.json`);
+            showToast('Archivo JSON exportado');
+        }
+
+        function downloadBlob(content, mimeType, fileName) {
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // =========================================================================
+        // 8. MODAL DE EDICIÓN DE COLUMNAS INDEPENDIENTE POR DOCUMENTO
+        // =========================================================================
+        function openColumnModal() {
+            renderColumnModalList();
+            const modal = document.getElementById('column-manager-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeColumnModal() {
+            const modal = document.getElementById('column-manager-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            renderPvColumnSelector();
+            renderTable();
+            updateSelectionAndPvSummary();
+            renderPreviewPanel();
+        }
+
+        function renderColumnModalList() {
+            const doc = getActiveDocument();
+            const list = document.getElementById('columns-modal-list');
+            if (!list) return;
+
+            list.innerHTML = doc.columns.map((col, idx) => `
+                <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <div class="flex items-center gap-2.5 flex-1 min-w-0">
+                        <input type="checkbox" ${col.visible ? 'checked' : ''}
+                            onchange="toggleColumnVisibility(${idx}, this.checked)"
+                            class="w-4 h-4 rounded accent-blue-700 cursor-pointer shrink-0">
+                        <input type="text" value="${escapeHtml(col.label)}"
+                            onchange="renameDocumentColumn(${idx}, this.value)"
+                            class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:border-blue-600">
+                    </div>
+
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" onclick="moveDocumentColumn(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}
+                            class="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-blue-700 disabled:opacity-30">
+                            <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button type="button" onclick="moveDocumentColumn(${idx}, 1)" ${idx === doc.columns.length - 1 ? 'disabled' : ''}
+                            class="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-blue-700 disabled:opacity-30">
+                            <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button type="button" onclick="deleteDocumentColumn(${idx})"
+                            class="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function toggleColumnVisibility(idx, visible) {
+            const doc = getActiveDocument();
+            if (!doc.columns[idx]) return;
+            doc.columns[idx].visible = visible;
+            saveDocumentsToStorage();
+        }
+
+        function renameDocumentColumn(idx, newLabel) {
+            const trimmed = newLabel.trim();
+            if (!trimmed) return;
+            const doc = getActiveDocument();
+            doc.columns[idx].label = trimmed;
+            saveDocumentsToStorage();
+        }
+
+        function moveDocumentColumn(idx, direction) {
+            const doc = getActiveDocument();
+            const targetIdx = idx + direction;
+            if (targetIdx < 0 || targetIdx >= doc.columns.length) return;
+            const temp = doc.columns[idx];
+            doc.columns[idx] = doc.columns[targetIdx];
+            doc.columns[targetIdx] = temp;
+            saveDocumentsToStorage();
+            renderColumnModalList();
+        }
+
+        function deleteDocumentColumn(idx) {
+            const doc = getActiveDocument();
+            if (doc.columns.length <= 1) {
+                showToast('Debe quedar al menos una columna');
+                return;
+            }
+            doc.columns.splice(idx, 1);
+            saveDocumentsToStorage();
+            renderColumnModalList();
+            showToast('Columna eliminada');
+        }
+
+        function addCustomColumn(e) {
+            e.preventDefault();
+            const input = document.getElementById('new-column-label');
+            const label = input.value.trim();
+            if (!label) return;
+
+            const doc = getActiveDocument();
+            const key = 'col_' + Date.now();
+            doc.columns.push({ key, label, visible: true });
+            doc.rows.forEach(r => { r[key] = ''; });
+
+            input.value = '';
+            saveDocumentsToStorage();
+            renderColumnModalList();
+            showToast(`Columna "${label}" agregada`);
+        }
+
+        function resetDefaultDxnColumns() {
+            const doc = getActiveDocument();
+            if (doc.id === DXN_DEFAULT_DOC_ID) {
+                doc.columns = JSON.parse(JSON.stringify(DXN_DEFAULT_COLUMNS));
+                saveDocumentsToStorage();
+                renderColumnModalList();
+                showToast('Columnas DXN restauradas');
+            } else {
+                doc.columns.forEach(c => { c.visible = true; });
+                saveDocumentsToStorage();
+                renderColumnModalList();
+                showToast('Todas las columnas visibles');
+            }
+        }
+
+        // Modal agregar nueva fila
+        function openAddRowModal() {
+            const doc = getActiveDocument();
+            const fieldsWrap = document.getElementById('add-row-fields');
+            fieldsWrap.innerHTML = doc.columns.map(col => `
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">${escapeHtml(col.label)}</label>
+                    <input type="text" data-col-key="${col.key}" placeholder="Ingresa ${escapeHtml(col.label)}"
+                        class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium focus:outline-none focus:bg-white focus:border-blue-600">
+                </div>
+            `).join('');
+            const modal = document.getElementById('add-row-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeAddRowModal() {
+            const modal = document.getElementById('add-row-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function saveNewRow(e) {
+            e.preventDefault();
+            const doc = getActiveDocument();
+            const newRow = { id: Date.now() };
+            document.querySelectorAll('#add-row-fields input[data-col-key]').forEach(inp => {
+                const k = inp.getAttribute('data-col-key');
+                newRow[k] = inp.value.trim();
+            });
+            doc.rows.unshift(newRow);
+            saveDocumentsToStorage();
+            closeAddRowModal();
+            renderTable();
+            renderPreviewPanel();
+            showToast('Nueva fila agregada');
+        }
+
+        // =========================================================================
+        // 9. CARGA DE MÚLTIPLES PDFs Y GESTIÓN EN "DOCUMENTOS SUBIDOS"
+        // =========================================================================
+        async function handlePdfUpload(event) {
+            const files = Array.from(event.target.files || []);
+            if (files.length === 0) return;
+
+            showToast(`Procesando ${files.length} PDF(s)...`);
+
+            for (const file of files) {
+                try {
+                    const arrayBuffer = await file.arrayBuffer();
+                    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                    let allLines = [];
+
+                    for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+                        const page = await pdf.getPage(pageNum);
+                        const textContent = await page.getTextContent();
+                        const lineMap = new Map();
+
+                        textContent.items.forEach(item => {
+                            const y = Math.round(item.transform[5] / 4) * 4;
+                            if (!lineMap.has(y)) lineMap.set(y, []);
+                            lineMap.get(y).push({ x: item.transform[4], str: item.str });
+                        });
+
+                        const sortedYs = Array.from(lineMap.keys()).sort((a, b) => b - a);
+                        sortedYs.forEach(y => {
+                            const rowText = lineMap.get(y)
+                                .sort((a, b) => a.x - b.x)
+                                .map(i => i.str.trim())
+                                .filter(Boolean)
+                                .join(' ');
+                            if (rowText) allLines.push(rowText);
+                        });
+                    }
+
+                    // Extraer cabecera del PDF como nombre de referencia
+                    const headerTitle = allLines.slice(0, 3).join(' — ').slice(0, 140) || file.name.replace(/\.pdf$/i, '');
+
+                    // Parsear filas con detección automática de Precio, SV y PV
+                    const parsedRows = [];
+                    allLines.forEach((line, index) => {
+                        const nums = line.match(/\d+[.,]\d{2}/g);
+                        if (nums && nums.length >= 1) {
+                            const cleanName = line
+                                .replace(/\d+[.,]\d{2}/g, '')
+                                .replace(/\bS\/\b/gi, '')
+                                .replace(/\s{2,}/g, ' ')
+                                .trim();
+
+                            if (cleanName.length >= 3) {
+                                const parsedNums = nums.map(n => parseFloat(n.replace(',', '.')));
+                                const pv = parsedNums[parsedNums.length - 1] || 0;
+                                const sv = parsedNums.length >= 2 ? parsedNums[parsedNums.length - 2] : 0;
+                                const distPrice = parsedNums.length >= 3 ? parsedNums[parsedNums.length - 3] : parsedNums[0];
+
+                                parsedRows.push({
+                                    id: Date.now() + index + Math.random(),
+                                    name: cleanName,
+                                    distPrice,
+                                    sv,
+                                    pv,
+                                    rawLine: line
+                                });
+                            }
+                        }
+                    });
+
+                    // Si el PDF no tenía formato tabular numérico estándar, guardar líneas como filas editables
+                    const finalRows = parsedRows.length > 0
+                        ? parsedRows
+                        : allLines.map((l, idx) => ({ id: Date.now() + idx, name: l, distPrice: 0, sv: 0, pv: 0 }));
+
+                    const newDoc = {
+                        id: 'pdf-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+                        title: headerTitle,
+                        fileName: file.name,
+                        uploadedAt: new Date().toLocaleString('es-PE'),
+                        isBuiltIn: false,
+                        pvColumnKey: 'pv',
+                        columns: [
+                            { key: 'name', label: 'Nombre del Producto / Descripción', visible: true },
+                            { key: 'distPrice', label: 'Precio Distribuidor (S/)', visible: true },
+                            { key: 'sv', label: 'SV', visible: true },
+                            { key: 'pv', label: 'PV', visible: true }
+                        ],
+                        rows: finalRows
+                    };
+
+                    documents.unshift(newDoc);
+                    activeDocId = newDoc.id;
+                    selectedRowIds.clear();
+                    clearSearchFilter();
+                } catch (err) {
+                    console.error(err);
+                    showToast(`Error al leer ${file.name}`);
+                }
+            }
+
+            event.target.value = '';
+            saveDocumentsToStorage();
+            renderPvColumnSelector();
+            renderTable();
+            updateSelectionAndPvSummary();
+            renderPreviewPanel();
+            renderUploadedDocsPage();
+            showToast('PDF cargado y listo en la tabla');
+        }
+
+        function renderUploadedDocsPage() {
+            const grid = document.getElementById('uploaded-docs-grid');
+            if (!grid) return;
+
+            grid.innerHTML = documents.map(doc => {
+                const isCurrent = doc.id === activeDocId;
+                return `
+                    <div class="bg-white rounded-2xl border ${isCurrent ? 'border-blue-600 ring-2 ring-blue-600/15' : 'border-slate-200'} p-5 shadow-2xs flex flex-col justify-between space-y-4">
+                        <div class="space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                                    doc.isBuiltIn ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-blue-50 text-blue-700 border border-blue-200'
+                                }">
+                                    ${doc.isBuiltIn ? 'Catálogo Oficial DXN' : 'PDF Subido'}
+                                </span>
+                                ${isCurrent ? '<span class="text-[11px] font-extrabold text-blue-700">● En uso</span>' : ''}
+                            </div>
+                            <h3 class="text-sm font-extrabold text-slate-900 line-clamp-2">${escapeHtml(doc.title)}</h3>
+                            <p class="text-[11px] text-slate-500 truncate">Archivo: ${escapeHtml(doc.fileName)}</p>
+                            <div class="flex items-center gap-3 text-[11px] text-slate-500 pt-1">
+                                <span><strong>${doc.rows.length}</strong> filas</span>
+                                <span>•</span>
+                                <span>${escapeHtml(doc.uploadedAt)}</span>
+                            </div>
+                        </div>
+
+                        <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                            <button type="button" onclick="openDocumentInTable('${doc.id}')"
+                                class="flex-1 py-2 px-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold flex items-center justify-center gap-1.5">
+                                <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                                <span>Abrir en Tabla</span>
+                            </button>
+                            ${!doc.isBuiltIn ? `
+                                <button type="button" onclick="deleteUploadedDocument('${doc.id}')"
+                                    class="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function openDocumentInTable(docId) {
+            activeDocId = docId;
+            selectedRowIds.clear();
+            clearSearchFilter();
+            renderPvColumnSelector();
+            renderTable();
+            updateSelectionAndPvSummary();
+            renderPreviewPanel();
+            navigateToPage('main');
+            showToast('Documento cargado en la tabla');
+        }
+
+        function deleteUploadedDocument(docId) {
+            documents = documents.filter(d => d.id !== docId);
+            if (activeDocId === docId) {
+                activeDocId = documents[0].id;
+                selectedRowIds.clear();
+            }
+            saveDocumentsToStorage();
+            renderUploadedDocsPage();
+            renderPvColumnSelector();
+            renderTable();
+            updateSelectionAndPvSummary();
+            renderPreviewPanel();
+            showToast('Documento eliminado');
+        }
+
+        // =========================================================================
+        // 10. CAPTURA DE DATOS DESDE DNI (AZUL / AMARILLO + CÁMARA + TESSERACT OCR)
+        // =========================================================================
+        function selectDniType(type) {
+            dniSelectedType = type;
+            const btnAzul = document.getElementById('btn-dni-azul');
+            const btnAmarillo = document.getElementById('btn-dni-amarillo');
+            const badge = document.getElementById('dni-selected-type-badge');
+            const fieldType = document.getElementById('dni-field-type');
+
+            if (type === 'azul') {
+                btnAzul.className = 'p-4 rounded-2xl border-2 border-sky-600 bg-sky-50 text-left transition-all flex items-center gap-3.5 shadow-2xs';
+                btnAmarillo.className = 'p-4 rounded-2xl border-2 border-slate-200 hover:border-amber-500 bg-slate-50 text-left transition-all flex items-center gap-3.5';
+                badge.textContent = 'DNI Azul Seleccionado';
+                badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800';
+                fieldType.value = 'DNI Azul (Mayor de edad)';
+            } else {
+                btnAmarillo.className = 'p-4 rounded-2xl border-2 border-amber-500 bg-amber-50 text-left transition-all flex items-center gap-3.5 shadow-2xs';
+                btnAzul.className = 'p-4 rounded-2xl border-2 border-slate-200 hover:border-blue-500 bg-slate-50 text-left transition-all flex items-center gap-3.5';
+                badge.textContent = 'DNI Amarillo Seleccionado';
+                badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900';
+                fieldType.value = 'DNI Amarillo (Menor de edad)';
+            }
+        }
+
+        function ensureDniTypeSelected() {
+            if (!dniSelectedType) {
+                showToast('Primero selecciona DNI Azul o DNI Amarillo');
+                return false;
+            }
+            return true;
+        }
+
+        async function startDniCamera() {
+            if (!ensureDniTypeSelected()) return;
+            try {
+                dniCameraStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: 'environment' },
+                    audio: false
+                });
+                const video = document.getElementById('dni-video');
+                video.srcObject = dniCameraStream;
+                video.classList.remove('hidden');
+                document.getElementById('dni-preview-img')?.classList.add('hidden');
+                document.getElementById('dni-placeholder')?.classList.add('hidden');
+                document.getElementById('btn-snap-dni')?.classList.remove('hidden');
+                document.getElementById('btn-stop-dni')?.classList.remove('hidden');
+            } catch (err) {
+                showToast('No se pudo acceder a la cámara. Puedes subir una imagen del DNI.');
+            }
+        }
+
+        function stopDniCamera() {
+            if (dniCameraStream) {
+                dniCameraStream.getTracks().forEach(t => t.stop());
+                dniCameraStream = null;
+            }
+            document.getElementById('dni-video')?.classList.add('hidden');
+            document.getElementById('btn-snap-dni')?.classList.add('hidden');
+            document.getElementById('btn-stop-dni')?.classList.add('hidden');
+        }
+
+        function captureDniPhoto() {
+            const video = document.getElementById('dni-video');
+            const canvas = document.getElementById('dni-canvas');
+            const img = document.getElementById('dni-preview-img');
+            if (!video || !canvas) return;
+
+            canvas.width = video.videoWidth || 1280;
+            canvas.height = video.videoHeight || 720;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+            stopDniCamera();
+            img.src = dataUrl;
+            img.classList.remove('hidden');
+            runDniOcr(dataUrl);
+        }
+
+        function handleDniImageFile(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            if (!ensureDniTypeSelected()) {
+                event.target.value = '';
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                stopDniCamera();
+                const img = document.getElementById('dni-preview-img');
+                img.src = e.target.result;
+                img.classList.remove('hidden');
+                document.getElementById('dni-placeholder')?.classList.add('hidden');
+                runDniOcr(e.target.result);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function runDniOcr(imageSrc) {
+            const wrap = document.getElementById('dni-ocr-progress-wrap');
+            const statusEl = document.getElementById('dni-ocr-status');
+            const pctEl = document.getElementById('dni-ocr-percent');
+            const barEl = document.getElementById('dni-ocr-bar');
+
+            wrap.classList.remove('hidden');
+            statusEl.textContent = 'Reconociendo texto del DNI...';
+            pctEl.textContent = '10%';
+            barEl.style.width = '10%';
+
+            try {
+                const result = await Tesseract.recognize(imageSrc, 'spa', {
+                    logger: m => {
+                        if (m.status === 'recognizing text') {
+                            const pct = Math.round((m.progress || 0) * 100);
+                            pctEl.textContent = `${pct}%`;
+                            barEl.style.width = `${pct}%`;
+                        }
+                    }
+                });
+
+                const text = result.data.text || '';
+                document.getElementById('dni-raw-ocr').value = text.trim();
+
+                // Extraer DNI (8 dígitos) y fecha de nacimiento
+                const dniMatch = text.match(/\b\d{8}\b/);
+                if (dniMatch) document.getElementById('dni-field-number').value = dniMatch[0];
+
+                const dateMatch = text.match(/\b\d{2}[\/\-]\d{2}[\/\-]\d{4}\b/);
+                if (dateMatch) document.getElementById('dni-field-birth').value = dateMatch[0];
+
+                const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 2);
+                const upperLines = lines.filter(l => /^[A-ZÁÉÍÓÚÑ\s]{3,}$/.test(l) && !/REPUBLICA|PERU|REGISTRO|NACIONAL|IDENTIFICACION|ESTADO/.test(l));
+                if (upperLines[0]) document.getElementById('dni-field-paterno').value = upperLines[0];
+                if (upperLines[1]) document.getElementById('dni-field-materno').value = upperLines[1];
+                if (upperLines[2]) document.getElementById('dni-field-names').value = upperLines[2];
+
+                statusEl.textContent = 'Extracción completada';
+                pctEl.textContent = '100%';
+                barEl.style.width = '100%';
+                showToast('Datos del DNI extraídos');
+            } catch (err) {
+                statusEl.textContent = 'No se pudo procesar OCR. Puedes completar los campos manualmente.';
+                showToast('Error al procesar OCR');
+            }
+        }
+
+        function copyDniData() {
+            const summary = [
+                `Tipo: ${document.getElementById('dni-field-type').value || 'No especificado'}`,
+                `DNI: ${document.getElementById('dni-field-number').value}`,
+                `Apellidos y Nombres: ${document.getElementById('dni-field-paterno').value} ${document.getElementById('dni-field-materno').value}, ${document.getElementById('dni-field-names').value}`,
+                `Nacimiento: ${document.getElementById('dni-field-birth').value}`
+            ].join('\n');
+
+            const ta = document.createElement('textarea');
+            ta.value = summary;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('Datos del DNI copiados');
+        }
+
+        // =========================================================================
+        // 11. UTILIDADES E INICIALIZACIÓN
+        // =========================================================================
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-24', 'opacity-0');
+            }, 2600);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadDocumentsFromStorage();
+            updateDocsBadge();
+            renderPvColumnSelector();
+            renderTable();
+            updateSelectionAndPvSummary();
+            renderPreviewPanel();
+            lucide.createIcons();
+        });
+    </script>
 </body>
 </html>
+```
