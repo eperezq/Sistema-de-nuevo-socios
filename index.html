@@ -173,6 +173,18 @@
 
                             <div class="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
                                 <span id="search-match-pill" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-md bg-blue-100 text-blue-700">0</span>
+                                 <div class="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                                    <span id="search-match-pill" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-md bg-blue-100 text-blue-700">0</span>
+                                    <button type="button" id="voice-search-btn" onclick="toggleVoiceSearch()" title="Buscar por voz"
+                                        class="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50 transition-colors">
+                                        <i data-lucide="mic" id="voice-search-icon" class="w-4 h-4"></i>
+                                    </button>
+                                    <button type="button" id="clear-search-btn" onclick="clearSearchFilter()" title="Limpiar búsqueda"
+                                        class="hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors">
+                                        <i data-lucide="x" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+
                                 <button type="button" id="clear-search-btn" onclick="clearSearchFilter()" title="Limpiar búsqueda"
                                     class="hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors">
                                     <i data-lucide="x" class="w-4 h-4"></i>
@@ -635,6 +647,105 @@
             }
             return getMatchingRowsForQuery(doc, searchQuery);
         }
+
+       // =========================================================================
+// BÚSQUEDA POR MICRÓFONO DEL DISPOSITIVO (WEB SPEECH API)
+// =========================================================================
+let voiceRecognition = null;
+let isListeningVoice = false;
+
+function getSpeechRecognitionConstructor() {
+    return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+}
+
+function setVoiceButtonListeningState(listening) {
+    isListeningVoice = listening;
+    const btn = document.getElementById('voice-search-btn');
+    const icon = document.getElementById('voice-search-icon');
+    const input = document.getElementById('table-search-input');
+
+    if (btn) {
+        btn.className = listening
+            ? 'p-1.5 rounded-lg bg-rose-600 text-white animate-pulse transition-colors'
+            : 'p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50 transition-colors';
+        btn.title = listening ? 'Escuchando... haz clic para detener' : 'Buscar por voz';
+    }
+    if (icon) {
+        icon.setAttribute('data-lucide', listening ? 'mic-off' : 'mic');
+    }
+    if (input) {
+        input.placeholder = listening
+            ? 'Habla ahora para buscar un producto (ej. Morinzhi, Lingzhi)...'
+            : 'Escribe el nombre del producto (ej. Morinzhi, Lingzhi, Cocozhi, Spirulina)...';
+    }
+    if (window.lucide) lucide.createIcons();
+}
+
+function toggleVoiceSearch() {
+    const SpeechRec = getSpeechRecognitionConstructor();
+    if (!SpeechRec) {
+        showToast('Tu navegador no soporta búsqueda por voz');
+        return;
+    }
+
+    if (isListeningVoice && voiceRecognition) {
+        voiceRecognition.stop();
+        return;
+    }
+
+    if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+        showToast('El micrófono requiere HTTPS o localhost');
+        return;
+    }
+
+    const recognition = new SpeechRec();
+    voiceRecognition = recognition;
+    recognition.lang = 'es-PE';
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+    recognition.continuous = false;
+
+    recognition.onstart = () => {
+        setVoiceButtonListeningState(true);
+        showToast('Micrófono activado, di el nombre del producto');
+    };
+
+    recognition.onresult = (event) => {
+        let transcript = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+            transcript += event.results[i][0].transcript;
+        }
+        const cleaned = transcript.replace(/[.,!?]+$/g, '').trim();
+        const input = document.getElementById('table-search-input');
+        if (input) input.value = cleaned;
+        handleSearchInput(cleaned);
+    };
+
+    recognition.onerror = (event) => {
+        setVoiceButtonListeningState(false);
+        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+            showToast('Permiso de micrófono denegado en el dispositivo');
+        } else if (event.error === 'no-speech') {
+            showToast('No se detectó voz, inténtalo de nuevo');
+        } else if (event.error === 'audio-capture') {
+            showToast('No se encontró un micrófono disponible');
+        } else {
+            showToast('Error al capturar audio del micrófono');
+        }
+    };
+
+    recognition.onend = () => {
+        setVoiceButtonListeningState(false);
+        voiceRecognition = null;
+    };
+
+    try {
+        recognition.start();
+    } catch (err) {
+        setVoiceButtonListeningState(false);
+        showToast('No se pudo iniciar el micrófono');
+    }
+}
 
         function handleSearchInput(val) {
             searchQuery = val;
